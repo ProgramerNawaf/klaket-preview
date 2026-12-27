@@ -734,18 +734,17 @@
     const signed = lazy.length ? await ctx.api.mediaUrls([...new Set(lazy.map((el) => el.getAttribute('data-media')))]).catch(() => ({})) : {};
     /* On screen a painted frame fills its box and is cropped to do so (xMidYMid slice). On paper nothing may
        be lost: the frame is fitted whole inside the cell (meet), on the dark ground, like a letterboxed still.
-       The drawing underneath is dropped — it would otherwise show through the bars. */
-    lazy.forEach((el) => {
-      const url = signed[el.getAttribute('data-media')];
-      if (!url) { el.remove(); return; }
-      el.setAttribute('href', url);
-      el.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-      const svg = el.closest('svg.sk');
-      if (!svg) return;
-      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-      const art = svg.querySelector('g');
-      if (art) art.remove();
-    });
+       The drawing underneath is dropped — it would otherwise show through the bars — but ONLY once the
+       picture it is being traded for has actually arrived. That is done below, per picture, in the print
+       window; here the drawings are left standing.
+
+       Dropping them up front is what produced a 28-page shot list of empty teal rectangles. A 225-shot
+       export has to fetch 225 full-size stills into a window that has never seen them, the print was fired
+       on a flat eight-second timer, and every cell whose picture had not landed had already had its
+       drawing deleted — so it printed as bare --band. The storyboard never showed this because its frames
+       carry image_path and render as plain <img> the browser already had, and because it keeps its drawing
+       whatever happens. A missing picture should cost you the picture, not the cell. */
+    lazy.forEach((el) => { if (!signed[el.getAttribute('data-media')]) el.remove(); });
     const body = tmp.innerHTML;
 
     const setups = new Set(shots.filter((s) => s.setup != null).map((s) => s.scene_id + ':' + s.setup)).size;
@@ -804,18 +803,12 @@
         .kx-box { display: inline-block; width: 3.4mm; height: 3.4mm; line-height: 3.2mm; text-align: center; font-size: 7pt; color: var(--teal); border: .35mm solid var(--teal); border-radius: .8mm; }
         .kx-pic { aspect-ratio: 16 / 9; border-radius: 1.6mm; overflow: hidden; background: var(--band); border: .25mm solid var(--rule); }
         .kx-pic.is-empty { background: #F3ECDF; }
-        /* A 3% overscan, so the edge of the picture is the FRAME's edge.
-           The drawings are generated as artwork on paper and several carry a
-           pale paper margin baked into the raster — measured across one
-           export: 5 to 19 px of near-white down one side of four frames in
-           eleven, nothing on the others. At print size that is a 1mm sliver
-           on one side of some frames and not others, which is what made the
-           board look as though the pictures were not sitting squarely in
-           their boxes. scale(1.03) takes 1.46% off each side, which clears the
-           widest margin measured (1.24%) and costs nothing a storyboard frame
-           needs. .kx-pic already clips, and the default transform-origin
-           centres the crop. */
-        .kx-pic svg.sk, .kx-pic img { width: 100%; height: 100%; display: block; transform: scale(1.03); }
+        /* No overscan here, unlike the storyboard. That crop exists to hide the pale paper margin some
+           generated drawings carry, and it only makes sense when the picture is filling its box. This
+           sheet deliberately fits the whole frame inside the cell (meet) so nothing is lost, and on the
+           dark ground a paper edge reads as part of the still. Scaling would crop the very thing meet
+           was chosen to preserve. */
+        .kx-pic svg.sk, .kx-pic img { width: 100%; height: 100%; display: block; }
         .is-done td { color: var(--ink-2); }
         .is-done .kx-code { text-decoration: line-through; }
         .c-tick { width: 7mm } .c-pic { width: 25mm } .c-code { width: 14mm } .c-size { width: 20mm } .c-angle { width: 20mm }
@@ -854,8 +847,41 @@
     w.document.close();
     const ready = w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve();
     const imgs = [...w.document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })));
-    const svgPics = Object.values(signed).map((u) => new Promise((r) => { const i = new Image(); i.onload = i.onerror = r; i.src = u; }));
-    Promise.race([Promise.all([ready, ...imgs, ...svgPics]), new Promise((r) => setTimeout(r, 8000))]).then(() => setTimeout(() => { w.focus(); w.print(); }, 250));
+    /* Each picture is given its href only once the bytes are in, and the drawing it replaces is dropped in
+       the same breath. A cell therefore holds exactly one of the two at every moment: the still if it
+       arrived, the drawing if it did not. Nothing can print empty.
+
+       Preloading through `new Image()` rather than listening on the SVG <image> because load events on
+       SVGImageElement are not dependable across browsers, and this export is printed from Safari as often
+       as from Chrome. The decoded image is then in cache, so setting href paints immediately. */
+    const svgPics = [...w.document.querySelectorAll('svg.sk image[data-media]')].map((el) => {
+      const url = signed[el.getAttribute('data-media')];
+      if (!url) return null;
+      return new Promise((done) => {
+        const pre = new Image();
+        pre.onload = () => {
+          el.setAttribute('href', url);
+          el.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+          const svg = el.closest('svg.sk');
+          if (svg) {
+            svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+            const art = svg.querySelector('g');
+            if (art) art.remove();            // traded for the still, now that there is one
+          }
+          done();
+        };
+        pre.onerror = () => { el.remove(); done(); };   // the drawing stays
+        pre.src = url;
+      });
+    }).filter(Boolean);
+    /* Eight seconds was the whole budget however many pictures there were. That is fine for the twenty a
+       short needs and hopeless for the 225 a feature's coverage runs to, which is the size at which this
+       started printing blank. Scale it with the work, and cap it so a dead network cannot hang the window
+       open for ever. Whatever has arrived when the budget runs out is what prints — and the rest print as
+       drawings, which is a shot list you can still read. */
+    const budget = Math.min(120000, 8000 + svgPics.length * 350);
+    Promise.race([Promise.all([ready, ...imgs, ...svgPics]), new Promise((r) => setTimeout(r, budget))])
+      .then(() => setTimeout(() => { w.focus(); w.print(); }, 250));
     return w;
   }
 
