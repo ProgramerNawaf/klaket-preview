@@ -37,6 +37,14 @@
   overflow: hidden;
   position: relative;
 }
+/* A card whose key has no drawing renders an empty demo. An empty panel with
+   a border and a floor reads as a picture that failed to load, which is worse
+   than no picture: it says something is broken rather than that there is
+   nothing to show. So it leaves the flow entirely and the card becomes what it
+   honestly is, a heading and a sentence. Every key on the production page has
+   a drawing, so this never fires there. */
+.fb__demo:empty { display: none; }
+
 .fb__name { font-family: var(--display); font-weight: 700; font-size: var(--t-lg); letter-spacing: -0.02em; }
 .fb__body { font-size: var(--t-sm); color: var(--muted); line-height: 1.55; margin-top: -0.45rem; }
 

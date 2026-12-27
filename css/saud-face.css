@@ -1,0 +1,99 @@
+/* Saud's face. Geometry and the reasoning: docs/js/saud-face.js.
+   Kept in its own file so the whole mark — drawing and behaviour — can be
+   replaced in two files when the real one is drawn. */
+
+.sf {
+  display: inline-block;
+  inline-size: var(--sf-size, 32px);
+  block-size: var(--sf-size, 32px);
+  flex: none;
+}
+.sf svg { display: block; inline-size: 100%; block-size: 100%; overflow: visible; }
+
+/* Three colours, named for what they are rather than where they sit, so a
+   surface only has to answer "what is the body, the eyes, the stripes" —
+   see the three contexts below. */
+.sf {
+  --sf-body: var(--text);
+  --sf-ink: var(--surface);
+  --sf-accent: var(--accent);
+}
+.sf .sf-body { fill: var(--sf-body); }
+.sf .sf-ink { fill: var(--sf-ink); }
+.sf .sf-accent { fill: var(--sf-accent); }
+
+/* On a teal fill the face inverts: cream body, teal eyes, ink stripes. Set by
+   whatever paints the teal, because only it knows. */
+.sf[data-on="teal"] {
+  --sf-body: var(--paper);
+  --sf-ink: var(--teal);
+  --sf-accent: var(--ink);
+}
+
+/* transform-box so the SVG transform origins below are in viewBox units
+   rather than in the element's border box, which is what makes one set of
+   numbers work at 20px and at 96px. */
+.sf * { transform-box: view-box; }
+
+.sf .sf-stick {
+  transform-origin: 13px 21px;
+  transform: rotate(-12deg);
+  transition: transform .35s cubic-bezier(.22, .61, .36, 1);
+}
+.sf .sf-eyes { transition: transform .3s cubic-bezier(.22, .61, .36, 1); }
+.sf .sf-eye {
+  transform-origin: 32px 40px;
+  transition: transform .25s cubic-bezier(.22, .61, .36, 1);
+}
+/* Drawn but hidden: swapping opacity is what lets a mood change mid-animation
+   without the browser re-laying out the drawing. */
+.sf .sf-smile,
+.sf .sf-flat {
+  opacity: 0;
+  fill: none;
+  stroke: var(--sf-ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+/* ready — resting, with a blink about every five seconds. */
+.sf[data-mood="ready"] .sf-eye { animation: sf-blink 5.2s infinite; }
+@keyframes sf-blink {
+  0%, 94%, 100% { transform: none; }
+  97% { transform: scaleY(.1); }
+}
+
+/* listening — the arm lifts like a raised brow and the eyes widen. */
+.sf[data-mood="listening"] .sf-stick { transform: rotate(-21deg); }
+.sf[data-mood="listening"] .sf-eye { transform: scaleY(1.2); }
+
+/* working — the clap, and eyes tracking across. */
+.sf[data-mood="working"] .sf-stick { animation: sf-clap 1.15s infinite; }
+@keyframes sf-clap {
+  0% { transform: rotate(-2deg); }
+  50% { transform: rotate(-24deg); }
+  60%, 100% { transform: rotate(0); }
+}
+.sf[data-mood="working"] .sf-eyes { animation: sf-look 2.3s cubic-bezier(.22, .61, .36, 1) infinite; }
+@keyframes sf-look {
+  0%, 100% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+}
+
+/* done — the eyes become smiles. */
+.sf[data-mood="done"] .sf-eye { opacity: 0; }
+.sf[data-mood="done"] .sf-smile { opacity: 1; }
+.sf[data-mood="done"] .sf-stick { transform: rotate(-16deg); }
+
+/* error — flat eyes, arm shut. */
+.sf[data-mood="error"] .sf-eye { opacity: 0; }
+.sf[data-mood="error"] .sf-flat { opacity: 1; }
+.sf[data-mood="error"] .sf-stick { transform: rotate(0); }
+
+/* Every mood still reads with the motion removed, which is why they differ in
+   shape and not only in speed: working is a shut slate, listening a raised
+   brow, done a pair of smiles. */
+@media (prefers-reduced-motion: reduce) {
+  .sf *, .sf *::after { animation: none !important; transition: none !important; }
+  .sf[data-mood="working"] .sf-stick { transform: rotate(0); }
+}

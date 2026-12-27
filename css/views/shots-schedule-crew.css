@@ -124,11 +124,12 @@
 
 /* ------------------------------------------------------------ STRIPBOARD */
 /* strip convention, tinted for the dark theme: INT Day cream, EXT Day yellow, INT Night blue, EXT Night green, dawn/dusk/golden hour apricot */
-.stb-k-int-day { --sc: #EDE5D0; }
-.stb-k-ext-day { --sc: #F2C94C; }
-.stb-k-int-night { --sc: #7FA8E6; }
-.stb-k-ext-night { --sc: #7CC47A; }
-.stb-k-dawn { --sc: #F59E6B; }
+/* the values now live in app.css as tokens, so every screen can use them; these keep the stripboard's names */
+.stb-k-int-day { --sc: var(--k-int-day); }
+.stb-k-ext-day { --sc: var(--k-ext-day); }
+.stb-k-int-night { --sc: var(--k-int-night); }
+.stb-k-ext-night { --sc: var(--k-ext-night); }
+.stb-k-dawn { --sc: var(--k-dawn); }
 
 .stb-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; padding: 12px 16px; }
 .stb-leg-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
@@ -310,3 +311,42 @@
 .stb-pg, .stb-est, .stb-tot-day .num, .stb-break-meta > span, .stb-page .stat .v, .stb-ai-day .tiny.num, .stb-bone-head .num,
 .sl-stat .v, .sl-gh [data-sl-meta], .sl-day-h [data-sl-daymeta] { direction: ltr; unicode-bidi: isolate; }
 [dir="rtl"] .stb-break-title > span, [dir="rtl"] .stb-warn > span { unicode-bidi: plaintext; }
+
+/* the shot list's three tiers: a filled action, outlined actions, then the production setting set apart */
+.sl-setting { display: inline-flex; align-items: center; gap: 8px; padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }
+/* view state belongs to the table, not to the page header */
+.sl-tablebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 12px; border-block-end: 1px solid var(--line); }
+
+/* ---------------------------------------------- linking a person to a Klaket profile
+   The link is worth seeing without opening anything, because it is what decides
+   whether this person can be rated and whether the job earns them a credit. So
+   the state is said twice: quietly under the name for whoever is reading the
+   list, and on the control itself for whoever is about to act. */
+.cr-linked { color: var(--accent); }
+.cr-acts .is-linked { color: var(--accent); }
+
+.cr-link .note { font-size: 13px; line-height: 1.5; }
+
+.cr-lk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius, 10px);
+  border: 1px solid var(--line);
+  background: var(--surface, transparent);
+  text-align: start;
+  cursor: pointer;
+}
+.cr-lk-row:hover { border-color: var(--line-2, var(--line)); background: var(--raised, var(--surface)); }
+.cr-lk-row[disabled] { opacity: .55; cursor: default; }
+.cr-lk-row svg.lucide { width: 14px; height: 14px; vertical-align: -2px; color: var(--accent); }
+
+.cr-lk-face {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}

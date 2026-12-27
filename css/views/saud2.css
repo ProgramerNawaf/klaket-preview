@@ -1,0 +1,197 @@
+/* Saud, redesigned — prototype panel (docs/js/saud2.js).
+   Built from the app's own tokens so it sits in Klaket's skin rather than the assistant's, and so light and
+   dark both work without a second palette. Docked to the inline end, pushing content aside rather than
+   covering it — which is what review issue 8 asked for and what the design shows. */
+
+.s2-panel {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: var(--z-assistant, 50);
+  width: min(440px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-inline-start: 1px solid var(--line);
+  box-shadow: -16px 0 48px rgba(0, 0, 0, .12);
+}
+.s2-panel[hidden] { display: none; }
+
+/* the host keeps its own width: the panel takes room, it does not sit on top of the page */
+@media (min-width: 1100px) {
+  body.s2-open-body { padding-inline-end: 440px; }
+}
+
+/* ---------------------------------------------------------------- header */
+.s2-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px;
+  border-block-end: 1px solid var(--line);
+}
+.s2-head b { font-size: 15px; }
+.s2-mark {
+  display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 7px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.s2-mark i { width: 14px; height: 14px; }
+/* the context line the design puts under the title: which production this chat is about, always visible */
+.s2-ctx {
+  font-size: 11px; color: var(--muted);
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--raised); border: 1px solid var(--line);
+}
+
+.s2-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+
+/* ---------------------------------------------------------------- opening state */
+.s2-open h2 { font-size: 22px; margin: 2px 0 6px; }
+.s2-lede { font-size: 13px; color: var(--text-2); margin: 0 0 14px; line-height: 1.5; }
+.s2-lede b { color: var(--danger, #B3261E); }
+
+/* "waiting on you" — the one thing blocking the production, as a target you can press */
+.s2-waiting {
+  display: grid; gap: 2px;
+  inline-size: 100%; text-align: start;
+  padding: 12px 14px; margin-block-end: 18px;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 12px;
+  cursor: pointer; position: relative;
+}
+.s2-waiting:hover { background: var(--raised-2); }
+.s2-waiting .s2-eyebrow { font-size: 10px; letter-spacing: .08em; color: var(--danger, #B3261E); font-weight: 700; }
+.s2-waiting > i { position: absolute; inset-inline-end: 12px; inset-block-start: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); }
+
+.s2-label { font-size: 11px; color: var(--muted); margin: 0 0 8px; }
+.s2-sugs { display: grid; gap: 8px; }
+.s2-sug {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; text-align: start;
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px;
+  font-size: 13px; cursor: pointer;
+}
+.s2-sug:hover { border-color: var(--accent-line); }
+.s2-sug i { width: 15px; height: 15px; color: var(--muted); flex: none; }
+
+/* ---------------------------------------------------------------- a turn */
+.s2-turn { display: flex; flex-direction: column; gap: 12px; }
+.s2-me {
+  align-self: flex-end; max-width: 85%;
+  padding: 9px 12px; border-radius: 12px;
+  background: var(--raised); font-size: 13px;
+}
+/* the progress line, collapsed once done — plain words, not a tool name */
+.s2-step-done {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 11.5px; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; text-align: start;
+}
+.s2-step-done i { width: 13px; height: 13px; color: var(--ok); }
+.s2-prose { font-size: 13px; line-height: 1.6; color: var(--text-2); margin: 0; }
+
+/* ---------------------------------------------------------------- cards */
+.s2-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); overflow: hidden; }
+.s2-card > header { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-block-end: 1px solid var(--line); }
+.s2-card > header b { font-size: 12.5px; }
+.s2-asof { margin-inline-start: auto; font-size: 10.5px; color: var(--muted); }
+
+.s2-status table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.s2-status th {
+  text-align: start; font-weight: 500; color: var(--muted);
+  padding: 7px 12px; width: 34%; vertical-align: top;
+}
+.s2-status td { padding: 7px 12px; color: var(--text); vertical-align: top; }
+.s2-status tr + tr th, .s2-status tr + tr td { border-block-start: 1px solid var(--line); }
+.s2-danger { color: var(--danger, #B3261E); }
+.s2-warn { color: var(--text); font-weight: 600; }
+
+/* the next step: one primary action that moves the producer, not a list of options */
+.s2-next { background: var(--accent-soft); border-color: var(--accent-line); padding: 12px; }
+.s2-next b { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.s2-next b i { width: 15px; height: 15px; color: var(--accent); }
+.s2-next p { margin: 3px 0 10px; }
+.s2-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* working state: a bar, an estimate, named steps, and a way out */
+.s2-work { padding: 12px; }
+.s2-bar { height: 3px; border-radius: 2px; background: var(--raised-2); overflow: hidden; margin: 10px 0; }
+.s2-bar span { display: block; height: 100%; width: 45%; background: var(--accent); animation: s2-slide 1.4s ease-in-out infinite; }
+@keyframes s2-slide { 0% { transform: translateX(-60%); } 100% { transform: translateX(220%); } }
+.s2-work ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.s2-work li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.s2-work li.done { color: var(--text-2); }
+.s2-work li.now { color: var(--text); }
+.s2-work li i { width: 13px; height: 13px; }
+.s2-work li.done i { color: var(--ok); }
+.s2-work li.now i { color: var(--accent); animation: mph-spin 1s linear infinite; }
+
+/* ---------------------------------------------------------------- composer */
+.s2-composer {
+  display: flex; align-items: center; gap: 6px;
+  padding: 10px 12px; border-block-start: 1px solid var(--line); background: var(--bg-2);
+}
+.s2-composer input {
+  flex: 1; border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 11px; font: inherit; font-size: 13px;
+  background: var(--surface); color: var(--text);
+}
+.s2-composer input:focus { outline: none; border-color: var(--accent-line); }
+
+/* ---------------------------------------------------------------- the call sheet
+   Phase A of the "1st AD" panel: a region inside the existing assistant panel,
+   above the iframe that holds the thread. Sized so the sheet never takes more
+   than its share — the conversation below it is still the main event. */
+.assistant-sheet { flex: 0 0 auto; max-block-size: 46%; overflow-y: auto;
+  border-block-end: 1px solid var(--line); background: var(--surface); }
+.cs { padding: 10px 12px 12px; }
+.cs-loading { padding: 14px 12px; }
+
+.cs-sum { display: flex; align-items: center; gap: 8px; inline-size: 100%; padding: 6px 4px;
+  background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: start; }
+.cs-sum b { flex: 0 0 auto; }
+.cs-sum .cs-m { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-sum .lucide { inline-size: 16px; block-size: 16px; color: var(--muted); }
+.cs-chev { margin-inline-start: auto; display: flex; }
+.cs-sum[aria-expanded="false"] .cs-chev { transform: rotate(180deg); }
+
+.cs-group { margin-block-start: 10px; }
+.cs-group h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 11px;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.cs-n { font-variant-numeric: tabular-nums; opacity: .7; }
+.cs-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.cs-group li { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 8px; }
+.cs-group li:hover { background: var(--fill-2); }
+.cs-i { display: flex; flex: 0 0 auto; }
+.cs-i .lucide { inline-size: 15px; block-size: 15px; }
+.cs-t { display: flex; flex-direction: column; min-inline-size: 0; flex: 1 1 auto; font-size: 13px; }
+.cs-t .cs-m { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-go { flex: 0 0 auto; border: 1px solid var(--line); background: transparent; color: inherit;
+  font: inherit; font-size: 11px; padding: 3px 9px; border-radius: 999px; cursor: pointer; }
+.cs-go:hover { background: var(--fill-2); }
+
+/* The sections are a severity scale, so they get one each rather than all teal. */
+.cs-you    .cs-i .lucide { color: var(--accent); }
+.cs-client .cs-i .lucide { color: var(--muted); }
+.cs-running .cs-i .lucide { color: var(--accent); animation: cs-spin 1.4s linear infinite; }
+.cs-blocked .cs-i .lucide { color: var(--danger); }
+.cs-done   .cs-i .lucide { color: var(--muted); }
+.cs-done .cs-t { color: var(--muted); }
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cs-running .cs-i .lucide { animation: none; } }
+
+.cs-clear { display: flex; align-items: center; gap: 8px; margin: 10px 2px 2px; font-size: 13px; color: var(--muted); }
+.cs-clear .lucide { inline-size: 16px; block-size: 16px; color: var(--accent); }
+
+/* Its own strip below the sheet and above the thread, so it never scrolls out
+   of sight when the sheet is long. */
+.assistant-starters { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 8px 12px; border-block-end: 1px solid var(--line); background: var(--surface); }
+.assistant-starters[hidden] { display: none; }
+.cs-starter { border: 1px solid var(--line); background: transparent; color: inherit; font: inherit;
+  font-size: 12px; padding: 5px 10px; border-radius: 999px; cursor: pointer; text-align: start; }
+.cs-starter:hover { background: var(--fill-2); }
+
+/* On a phone the panel is the whole screen, so the sheet collapses to its one
+   line and the thread keeps the room. Opening it is one tap. */
+@media (max-width: 760px) {
+  .assistant-sheet { max-block-size: 40%; }
+  .cs-group { margin-block-start: 8px; }
+}

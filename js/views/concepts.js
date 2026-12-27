@@ -13,10 +13,27 @@
   const SET = { draft: ['Draft · internal', ''], sent: ['Sent to the client', 'info'], selected: ['Client chose', 'ok'], archived: ['Earlier version', ''] };
   const FIELD = { objective: 'objective', key_message: 'key message', audience: 'audience', tone: 'tone', mandatories: 'mandatories', budget_min_sar: 'budget from', budget_max_sar: 'budget to', go_live_date: 'go-live', delivery_date: 'delivery', revision_rounds: 'revision rounds', references: 'references' };
   const S = { set: {}, open: {} };
-  const sar = (n) => (n == null || n === '' ? '' : `SAR ${Math.round(Number(n) / 1000)}K`);
+  // under a million, "SAR 650K"; at or above, "SAR 1.1M" — a bare four-digit "K" (e.g. "1100K") never happens
+  const sar = (n) => {
+    if (n == null || n === '') return '';
+    const v = Number(n);
+    if (Math.abs(v) >= 1e6) return `SAR ${(Math.round(v / 1e5) / 10).toFixed(1).replace(/\.0$/, '')}M`;
+    return `SAR ${Math.round(v / 1000)}K`;
+  };
   const canWrite = (ctx) => ctx.canSeeInternal && !ctx.isClient;
   const ar = () => MPH.state.lang === 'ar';
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /* the Creative Agent always writes a definite budget tier and a definite "fits" verdict (its schema has no
+     "unknown" state) — but it can only be grounded in what the reviewed brief actually said. Before either
+     pill renders, check the brief fields behind the set that produced it, not just the agent's say-so. */
+  const hasVal = (v) => v != null && v !== '';
+  const groundedBudget = (f) => hasVal(f.budget_min_sar) || hasVal(f.budget_max_sar);
+  const groundedSchedule = (f) => hasVal(f.delivery_date) || hasVal(f.go_live_date);
+  function reviewFieldsOf(d, set) {
+    const r = (d.reviews || []).find((x) => x.id === (set && set.review_id)) || d.review;
+    return (r && r.snapshot && r.snapshot.fields) || {};
+  }
 
   /* ------------------------------------------------------------ one idea
      Three routes only mean something next to each other, so the card is the part you compare — the tier, the
@@ -41,11 +58,16 @@
     const team = opts.team, editable = team && set.status !== 'selected' && set.status !== 'archived';
     const chosen = set.selected_concept_id === c.id;
     const bf = sc.budget_fit || {}, sf = sc.schedule_fit || {}, rk = sc.risk || {};
+    const fields = team ? reviewFieldsOf(d, set) : {};
     const mand = sc.mandatory_coverage || [];
     const covered = mand.filter((m) => m.covered).length;
     const impact = c.impact;
     const older = (d.concepts || []).filter((x) => x.status === 'replaced' && chainOf(d, c).includes(x.id));
     const writing = opts.writing === c.id;
+    // the scorecard is written once, when the agent writes (or rewrites) this row; a hand edit afterwards
+    // never touches it, so c.edited_at past that point means the numbers above no longer describe the idea
+    const scored = !!(sc.brief_fit || sc.budget_fit);
+    const stale = team && c.origin !== 'human' && c.edited_at && scored;
     return `
       <article class="cc-idea ${chosen ? 'is-chosen' : ''} ${impact && impact.over_budget ? 'is-over' : ''} ${writing ? 'is-writing' : ''}" data-concept="${esc(c.id)}">
         <header class="cc-idea-head">
@@ -53,8 +75,9 @@
           ${chosen ? ui.bubble('approved', 'teal') : ''}
           ${team && set.recommendation && set.recommendation.tier === c.tier ? `<span class="pill">${ui.icon('star')}Recommended</span>` : ''}
           <span class="spacer"></span>
-          ${c.origin === 'human' ? '<span class="tiny muted">by hand</span>' : c.edited_at ? '<span class="tiny muted">edited</span>' : ''}
-          ${editable && c.origin !== 'human' ? `<button class="btn btn-xs btn-outline cc-saud" data-cc="saud" ${opts.busy ? 'disabled title="Saud is already writing"' : ''}>${ui.icon('wand-sparkles')}Ask Saud</button>` : ''}
+          ${c.origin === 'human' ? '<span class="tiny muted">by hand</span>' : stale ? ui.pill('Edited after scoring', 'warn', 'triangle-alert') : c.edited_at ? '<span class="tiny muted">edited</span>' : ''}
+          ${editable && stale ? `<button class="btn btn-xs btn-outline" data-cc="rescore" disabled title="Re-scoring isn’t wired to the agent yet — use Ask Saud to rewrite the idea for a fresh scorecard.">${ui.icon('refresh-cw')}Re-score</button>` : ''}
+          ${editable && c.origin !== 'human' ? `<button class="btn btn-xs btn-outline cc-saud" data-cc="saud" aria-label="Ask Saud" ${opts.busy ? 'disabled title="Saud is already writing"' : 'title="Ask Saud"'}>${ui.icon('wand-sparkles')}<span class="cc-saud-label">Ask Saud</span></button>` : ''}
         </header>
 
         <h3 class="cc-title" dir="auto">${esc(titleOf(i))}</h3>
@@ -69,8 +92,12 @@
         ${team && (sc.brief_fit || sc.budget_fit) ? `
         <div class="cc-strip">
           <div class="cc-cell"><span class="cc-k">Brief fit</span>${stars((sc.brief_fit || {}).score)}</div>
-          <div class="cc-cell"><span class="cc-k">Budget</span><span class="row tight">${ui.pill((BUDGET[bf.tier] || ['—'])[0], (BUDGET[bf.tier] || [])[1] || '')}${range(bf) ? `<span class="mono tiny">${esc(range(bf))}</span>` : ''}</span></div>
-          <div class="cc-cell"><span class="cc-k">Schedule</span><span class="row tight">${ui.pill(sf.fits === false ? 'Doesn’t fit' : 'Fits', sf.fits === false ? 'danger' : 'ok')}${sf.shoot_days_needed ? `<span class="mono tiny">${esc(plural(sf.shoot_days_needed, 'day'))}</span>` : ''}</span></div>
+          <div class="cc-cell"><span class="cc-k">Budget</span><span class="row tight">${groundedBudget(fields)
+            ? `${ui.pill((BUDGET[bf.tier] || ['—'])[0], (BUDGET[bf.tier] || [])[1] || '')}${range(bf) ? `<span class="mono tiny">${esc(range(bf))}</span>` : ''}`
+            : `${ui.pill('Est. only — no budget set', '', 'circle-dashed')}${range(bf) ? `<span class="mono tiny">${esc(range(bf))}</span>` : ''}<button type="button" class="cc-note-link" data-cc="assumptions">See assumptions</button>`}</span></div>
+          <div class="cc-cell"><span class="cc-k">Schedule</span><span class="row tight">${groundedSchedule(fields)
+            ? `${ui.pill(sf.fits === false ? 'Doesn’t fit' : 'Fits', sf.fits === false ? 'danger' : 'ok')}${sf.shoot_days_needed ? `<span class="mono tiny">${esc(plural(sf.shoot_days_needed, 'day'))}</span>` : ''}`
+            : ui.pill(sf.shoot_days_needed ? `Assumed ${sf.shoot_days_needed}-day shoot` : 'Assumed shoot length', '', 'circle-dashed')}</span></div>
           <div class="cc-cell"><span class="cc-k">Risk</span>${ui.pill((RISK[rk.level] || ['—'])[0], (RISK[rk.level] || [])[1] || '')}</div>
           ${mand.length ? `<div class="cc-cell cc-wide"><span class="cc-k">Mandatories</span><span class="small ${covered === mand.length ? 'cc-all' : 'cc-miss'}">${ui.icon(covered === mand.length ? 'check' : 'triangle-alert')}${covered} of ${mand.length} covered</span></div>` : ''}
         </div>` : ''}
@@ -92,6 +119,7 @@
     const i = c.data || {};
     const sc = i.scorecard || {};
     const bf = sc.budget_fit || {}, sf = sc.schedule_fit || {}, rk = sc.risk || {};
+    const fields = team ? reviewFieldsOf(d, set) : {};
     const row = (k, pill, extra, why) => `<div class="cc-row"><span class="cc-k">${esc(k)}</span><span class="row tight wrap">${pill}${extra || ''}</span>${why ? `<p class="small muted" dir="auto">${esc(why)}</p>` : ''}</div>`;
     return `
       ${otherTitle(i) ? `<p class="cc-title-2" dir="auto">${esc(otherTitle(i))}</p>` : ''}
@@ -110,8 +138,12 @@
       <h4 class="cc-h">${ui.icon('clipboard-check')}Scorecard</h4>
       <div class="cc-score">
         ${row('Brief fit', stars((sc.brief_fit || {}).score), '', (sc.brief_fit || {}).why)}
-        ${row('Budget', ui.pill((BUDGET[bf.tier] || ['—'])[0], (BUDGET[bf.tier] || [])[1] || ''), range(bf) ? `<span class="mono small">${esc(range(bf))}</span>` : '', bf.why)}
-        ${row('Schedule', ui.pill(sf.fits === false ? 'Doesn’t fit' : 'Fits', sf.fits === false ? 'danger' : 'ok'), sf.shoot_days_needed ? `<span class="mono small">${esc(plural(sf.shoot_days_needed, 'shoot day'))}</span>` : '', sf.why)}
+        ${groundedBudget(fields)
+          ? row('Budget', ui.pill((BUDGET[bf.tier] || ['—'])[0], (BUDGET[bf.tier] || [])[1] || ''), range(bf) ? `<span class="mono small">${esc(range(bf))}</span>` : '', bf.why)
+          : row('Budget', ui.pill('Est. only — no budget set', '', 'circle-dashed'), `${range(bf) ? `<span class="mono small">${esc(range(bf))}</span>` : ''}<button type="button" class="cc-note-link" data-cc-drawer="assumptions">See assumptions</button>`, bf.why)}
+        ${groundedSchedule(fields)
+          ? row('Schedule', ui.pill(sf.fits === false ? 'Doesn’t fit' : 'Fits', sf.fits === false ? 'danger' : 'ok'), sf.shoot_days_needed ? `<span class="mono small">${esc(plural(sf.shoot_days_needed, 'shoot day'))}</span>` : '', sf.why)
+          : row('Schedule', ui.pill(sf.shoot_days_needed ? `Assumed ${sf.shoot_days_needed}-day shoot` : 'Assumed shoot length', '', 'circle-dashed'), '', sf.why)}
         ${row('Risk', ui.pill((RISK[rk.level] || ['—'])[0], (RISK[rk.level] || [])[1] || ''), '', (rk.items || []).join(' · '))}
       </div>
       ${(sc.mandatory_coverage || []).length ? `<h4 class="cc-h">${ui.icon('list-checks')}Mandatories</h4><ul class="cc-mand">${sc.mandatory_coverage.map((m) => `<li class="${m.covered ? 'ok' : 'no'}">${ui.icon(m.covered ? 'check' : 'x')}<span dir="auto"><span class="strong">${esc(m.mandatory)}</span> <span class="muted">${esc(m.how || '')}</span></span></li>`).join('')}</ul>` : ''}` : ''}`;
@@ -140,14 +172,14 @@
       sub: set ? `Set v${esc(set.version)} · ${plural(d.concepts.filter((c) => c.set_id === set.id && c.status === 'active').length, 'idea')}` : 'Three creative routes, written from the reviewed brief and the client’s own words.',
       actions: `${set ? `<button class="btn btn-sm btn-ghost" data-cc="add" ${set.status === 'draft' ? '' : 'disabled title="Only a draft set can change"'}>${ui.icon('plus')}Add an idea</button>` : ''}
         <button class="btn btn-sm ${set ? 'btn-outline' : 'btn-primary'}" data-cc="generate" ${why ? `disabled title="${esc(why)}"` : ''}>${ui.icon('sparkles')}${set ? 'Regenerate all' : 'Generate ideas'}</button>
-        ${set && set.status === 'draft' ? `<button class="btn btn-sm btn-primary" data-cc="send" ${approved ? '' : 'disabled title="The client approves the brief first; then the ideas can be sent."'}>${ui.icon('send')}Send to the client</button>` : ''}
-        ${set && ['draft', 'sent'].includes(set.status) ? `<button class="btn btn-sm btn-outline" data-cc="behalf" ${approved ? '' : 'disabled title="The client approves the brief first; then they can choose an idea."'}>${ui.icon('badge-check')}Record the client’s choice</button>` : ''}`,
+        ${set && set.status === 'draft' && MPH.hasClient(ctx.production) ? `<button class="btn btn-sm btn-primary" data-cc="send" ${approved ? '' : 'disabled title="The client approves the brief first; then the ideas can be sent."'}>${ui.icon('send')}Send to the client</button>` : ''}
+        ${set && ['draft', 'sent'].includes(set.status) && MPH.hasClient(ctx.production) ? `<button class="btn btn-sm btn-outline" data-cc="behalf" ${approved ? '' : 'disabled title="The client approves the brief first; then they can choose an idea."'}>${ui.icon('badge-check')}Record the client’s choice</button>` : ''}`,
     });
     const writing = writingId(job);
     const writingNote = writing && job.input ? job.input.instruction : '';
     let top = '';
     if (busy && !writing) top += `<div class="callout info" role="status"><span class="spin"></span><span class="small ltr-copy" dir="ltr"><span class="strong">Saud is writing 3 ideas…</span> Two or three minutes. You can leave this page.${job.status === 'waiting' ? ` Waiting to retry: ${esc(job.last_error || '')}` : ''}</span></div>`;
-    else if (job && job.status === 'failed') top += `<div class="callout danger">${ui.icon('triangle-alert')}<span class="small grow ltr-copy" dir="ltr"><span class="strong">The ideas couldn’t be written.</span> ${esc(job.last_error || '')}</span></div>`;
+    else if (job && job.status === 'failed') top += `<div class="callout danger">${ui.icon('triangle-alert')}<span class="small grow ltr-copy" dir="ltr"><span class="strong">The ideas couldn’t be written.</span> ${esc(job.last_error || '')}</span><button class="btn btn-sm btn-outline" data-cc="generate">${ui.icon('rotate-ccw')}Try again</button></div>`;
     if (!d.review) top += `<div class="callout">${ui.icon('lock')}<span class="small grow ltr-copy" dir="ltr"><span class="strong">Generate ideas is off until the brief is reviewed.</span> On the Brief, resolve the conflicts and suggestions, then choose <span class="strong">Mark brief reviewed</span>; the ideas start by themselves.</span><a class="btn btn-sm btn-outline" href="#p.${esc(pid)}.brief">${ui.icon('clipboard-list')}Open the brief</a></div>`;
     if (set && set.brief_changed && ['draft', 'sent', 'selected'].includes(set.status)) {
       const fields = ((set.brief_changes || {}).fields || []).map((k) => FIELD[k] || k);
@@ -161,17 +193,24 @@
     if (!set) return `<div class="page cc-page">${head}${top}${d.review && !busy ? ui.empty('lightbulb', 'No ideas yet', 'Generate three ideas from the reviewed brief.', `<button class="btn btn-primary" data-cc="generate">${ui.icon('sparkles')}Generate ideas</button>`) : ''}</div>`;
     const ideas = d.concepts.filter((c) => c.set_id === set.id && c.status === 'active').sort((a, b) => a.position - b.position);
     const versions = d.sets.length > 1 ? `<div class="seg cc-sets" role="tablist">${d.sets.map((x) => `<button type="button" class="${x.id === set.id ? 'on' : ''}" data-cc-set="${esc(x.id)}">v${esc(x.version)}${x.status === 'selected' ? ' ✓' : ''}</button>`).join('')}</div>` : '';
+    // a chip the Budget cell's "See assumptions" link can also open, reachable without scrolling past the
+    // three cards — unlike the full list, which used to sit below the fold with nothing pointing at it
+    const assumChip = (set.assumptions || []).length
+      ? `<button type="button" class="chip cc-assume-chip" data-cc="assumptions" aria-expanded="false">${ui.icon('list-checks')}${plural(set.assumptions.length, 'assumption')}</button>` : '';
     return `<div class="page cc-page">${head}${top}
-      <div class="row wrap cc-bar">${versions}${ui.pill((SET[set.status] || [''])[0], (SET[set.status] || [])[1] || '')}<span class="spacer"></span>${ui.lockNote(set.status === 'draft' ? 'Internal: the client can’t see these' : 'The client sees the ideas, never the scorecards')}</div>
+      <div class="row wrap cc-bar">${versions}${set.status === 'draft' ? '' : ui.pill((SET[set.status] || [''])[0], (SET[set.status] || [])[1] || '')}<span class="spacer"></span>${ui.lockNote(set.status === 'draft' ? 'Internal: the client can’t see these' : 'The client sees the ideas, never the scorecards')}</div>
       ${set.instruction ? `<p class="cc-asked">${ui.icon('wand-sparkles')}<span class="small ltr-copy" dir="ltr">This set was written from your note: <span class="strong">“${esc(set.instruction)}”</span></span></p>` : ''}
       ${set.recommendation ? `<div class="callout info cc-rec">${ui.icon('star')}
         <div class="grow stack tight" style="gap:3px">
           <span class="small ltr-copy" dir="ltr"><span class="strong">Saud recommends the ${esc((TIER[set.recommendation.tier] || TIER.custom)[0].toLowerCase())} idea.</span></span>
           <p class="small cc-rec-why ltr-copy" dir="ltr">${esc(set.recommendation.why || '')}</p>
-          ${String(set.recommendation.why || '').length > 260 ? `<button type="button" class="btn btn-xs btn-ghost cc-more" data-cc="more">${ui.icon('chevron-down')}Read why</button>` : ''}
-        </div></div>` : ''}
+          <div class="row wrap tight" style="gap:6px">
+            ${String(set.recommendation.why || '').length > 260 ? `<button type="button" class="btn btn-xs btn-ghost cc-more" data-cc="more">${ui.icon('chevron-down')}Read why</button>` : ''}
+            ${assumChip}
+          </div>
+        </div></div>` : assumChip ? `<div class="row cc-assume-row">${assumChip}</div>` : ''}
       <div class="cc-grid">${ideas.map((c) => ideaHtml(ctx, d, c, set, { team: true, busy, writing, writingNote })).join('')}</div>
-      ${(set.assumptions || []).length ? `<section class="cc-assume ltr-copy" dir="ltr"><p class="eyebrow">Assumptions the agent made</p><ul class="small muted">${set.assumptions.map((a) => `<li dir="auto">${esc(a)}</li>`).join('')}</ul></section>` : ''}
+      ${(set.assumptions || []).length ? `<section class="cc-assume ltr-copy" dir="ltr" data-cc-assumptions hidden><p class="eyebrow">Assumptions the agent made</p><ul class="small muted">${set.assumptions.map((a) => `<li dir="auto">${esc(a)}</li>`).join('')}</ul></section>` : ''}
     </div>`;
   }
 
@@ -197,12 +236,13 @@
       const [sets, concepts, review, jobs, brief, people] = await Promise.all([
         ctx.sb.from('concept_sets').select('*').eq('production_id', pid).order('version', { ascending: false }),
         ctx.sb.from('concepts').select('*').eq('production_id', pid).order('created_at'),
-        team ? ctx.sb.from('brief_reviews').select('id, version, created_at').eq('production_id', pid).order('version', { ascending: false }).limit(1) : none,
+        team ? ctx.sb.from('brief_reviews').select('id, version, created_at, snapshot').eq('production_id', pid).order('version', { ascending: false }) : none,
         team ? ctx.sb.from('agent_jobs').select('id, status, last_error, input, created_at').eq('production_id', pid).eq('agent', 'creative').order('created_at', { ascending: false }).limit(1) : none,
         ctx.sb.from('briefs').select('id, version, status').eq('production_id', pid).neq('status', 'draft').order('version', { ascending: false }).limit(1),
         team ? ctx.sb.from('production_stakeholders').select('*').eq('production_id', pid) : none,
       ]);
-      return { sets: must(sets), concepts: must(concepts), review: must(review)[0] || null, jobs: must(jobs), brief: must(brief)[0] || null, stakeholders: must(people) };
+      const reviews = must(review);
+      return { sets: must(sets), concepts: must(concepts), review: reviews[0] || null, reviews, jobs: must(jobs), brief: must(brief)[0] || null, stakeholders: must(people) };
     },
 
     render: (ctx, d) => (ctx.isClient ? clientPage(ctx, d) : teamPage(ctx, d)),
@@ -216,6 +256,16 @@
         setTimeout(() => { if (location.hash.startsWith(`#p.${pid}.concepts`) && document.body.contains(root)) ctx.reload(); }, 6000);
       }
       const ideaOf = (el) => d.concepts.find((c) => c.id === el.closest('[data-concept]').dataset.concept);
+      /* the "N assumptions" chip on the recommendation banner, and the "See assumptions" links inside a
+         degraded Budget cell, all open the one list — there is only one place it lives on the page */
+      const setAssumeOpen = (open) => {
+        const panel = root.querySelector('[data-cc-assumptions]');
+        if (!panel) return;
+        panel.hidden = !open;
+        const chip = root.querySelector('.cc-assume-chip');
+        if (chip) { chip.setAttribute('aria-expanded', String(open)); chip.classList.toggle('on', open); }
+        if (open) panel.scrollIntoView({ block: 'nearest' });
+      };
       const editModal = (c, set) => {
         const i = c ? c.data : { tier: 'custom', title_en: '', title_ar: '', logline_en: '', logline_ar: '', key_message: '', tone: '', beats: [] };
         const el = ctx.modal(ctx.frame({
@@ -223,7 +273,7 @@
           sub: c ? 'Your edits are kept; the agent never writes over them. Scorecards stay as the agent wrote them.' : 'It joins this draft set next to the agent’s ideas.',
           body: `<div class="grid-2"><div class="field"><label>Title (English)</label><input class="input" id="ce-te" maxlength="200" value="${esc(i.title_en || '')}"></div><div class="field"><label>العنوان (عربي)</label><input class="input" id="ce-ta" dir="rtl" maxlength="200" value="${esc(i.title_ar || '')}"></div></div>
             <div class="grid-2"><div class="field"><label>Logline (English)</label><textarea class="textarea" id="ce-le" rows="3" maxlength="600">${esc(i.logline_en || '')}</textarea></div><div class="field"><label>الفكرة باختصار (عربي)</label><textarea class="textarea" id="ce-la" rows="3" dir="rtl" maxlength="600">${esc(i.logline_ar || '')}</textarea></div></div>
-            <div class="grid-2"><div class="field"><label>Key message</label><input class="input" id="ce-km" dir="auto" maxlength="300" value="${esc(i.key_message || '')}"></div><div class="field"><label>Tone</label><input class="input" id="ce-to" dir="auto" maxlength="200" value="${esc(i.tone || '')}"></div></div>
+            <div class="grid-2"><div class="field"><label>Key message</label><textarea class="textarea" id="ce-km" rows="2" dir="auto" maxlength="300">${esc(i.key_message || '')}</textarea></div><div class="field"><label>Tone</label><input class="input" id="ce-to" dir="auto" maxlength="200" value="${esc(i.tone || '')}"></div></div>
             <div class="field"><label>Beats <span class="faint">(one per line)</span></label><textarea class="textarea" id="ce-be" rows="5" dir="auto" maxlength="3000">${esc((i.beats || []).join('\n'))}</textarea></div><div id="cc-err"></div>`,
           foot: `<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ce-go">${ui.icon('check')}Save</button>`,
         }), { wide: true });
@@ -345,7 +395,8 @@
           const b = e.target.closest('[data-cc-drawer]');
           if (!b) return;
           ctx.closeOverlay();
-          if (b.dataset.ccDrawer === 'edit') editModal(c, set);
+          if (b.dataset.ccDrawer === 'assumptions') setAssumeOpen(true);
+          else if (b.dataset.ccDrawer === 'edit') editModal(c, set);
           else askSaud(c, set);
         });
       };
@@ -415,6 +466,7 @@
         const set = d.sets.find((x) => x.id === S.set[pid]) || d.sets.find((x) => x.status !== 'archived') || d.sets[0];
         if (act === 'generate') return askSaud(null, set);
         if (act === 'more') { const w = b.closest('.cc-rec').querySelector('.cc-rec-why'); w.classList.toggle('is-open'); b.innerHTML = `${ui.icon(w.classList.contains('is-open') ? 'chevron-up' : 'chevron-down')}${w.classList.contains('is-open') ? 'Less' : 'Read why'}`; return MPH.icons(b); }
+        if (act === 'assumptions') { const open = (root.querySelector('[data-cc-assumptions]') || {}).hidden !== false; setAssumeOpen(open); return; }
         if (act === 'add') return editModal(null, set);
         if (act === 'send') return sendModal(set);
         if (act === 'behalf') return MPH.approve.onBehalf(ctx, { type: 'concepts', id: set.id, title: `Concept set v${set.version}`,

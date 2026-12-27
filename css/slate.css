@@ -69,7 +69,13 @@ html[data-style="slate"] .field { gap: 5px; }
 html[data-style="slate"] .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
 
 /* ------------------------------------------------------------ navigation */
-html[data-style="slate"] .rail a.active { background: var(--surface); box-shadow: var(--hl), var(--e1), 0 0 0 1px var(--line); }
+/* The active tab's fill moved onto the travelling indicator. Left here it
+   painted a second background at the destination, so the destination lit up
+   before the indicator arrived — two things claiming to be the current tab
+   for the length of the move. The variant keeps its own look; it is just
+   drawn by the element that travels. */
+html[data-style="slate"] .rail a.active { background: transparent; box-shadow: none; }
+html[data-style="slate"] .rail-ind { background: var(--surface); box-shadow: var(--hl), var(--e1), 0 0 0 1px var(--line); }
 html[data-style="slate"] :is(.pnav-ov, .pnav-steps a) { height: 32px; margin-block: 7px; padding: 0 11px; border-radius: 9px; border-block-end: 0;
   transition: background-color var(--t-fast) ease, color var(--t-fast) ease, box-shadow var(--t-mid) var(--ease-out); }
 html[data-style="slate"] :is(.pnav-ov, .pnav-steps a):hover { background: var(--fill-2); }

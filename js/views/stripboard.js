@@ -35,9 +35,8 @@
     m = Math.round(m);
     return m >= 1 && m <= MAX_EST ? m : null;
   };
-  const ieOf = (s) => s.int_ext || (/^\s*EXT/i.test(s.heading || '') ? 'EXT' : /^\s*INT/i.test(s.heading || '') ? 'INT' : '');
-  const kindOf = (s) => (/dawn|dusk|golden|sunrise|sunset|magic/i.test(s.day_night || '') ? 'dawn'
-    : `${/EXT/i.test(ieOf(s)) ? 'ext' : 'int'}-${/night/i.test(s.day_night || '') ? 'night' : 'day'}`);
+  const ieOf = (s) => MPH.sceneIE(s);
+  const kindOf = (s) => MPH.sceneKind(s);
   const setName = (s) => {
     let h = String(s.heading || '').trim().replace(/^(INT\.?\s*\/\s*EXT\.?|EXT\.?\s*\/\s*INT\.?|I\/E\.?|INT\.?|EXT\.?)\s+/i, '');
     const m = /^(.*\S)\s+[–—-]\s+[^–—-]+$/.exec(h);
@@ -179,6 +178,8 @@
       <aside class="stb-side">
         ${ui.panel({
           title: 'Schedule totals', icon: 'sigma', flush: true,
+          /* the slate speaks once the last scene lands on a day — the one talking bubble on this screen */
+          actions: d.scenes.length && scheduled === d.scenes.length ? ui.bubble('schedule', 'teal') : '',
           body: `
             <div class="stb-tot-grid">
               ${ui.stat(String(b.days.length), b.days.length === 1 ? 'Shoot day' : 'Shoot days')}

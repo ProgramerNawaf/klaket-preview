@@ -17,6 +17,11 @@ html[lang="ar"] .auth-title { font-family: var(--font-ar); line-height: 1.45; le
 .auth-link { font-size: 12.5px; font-weight: 500; color: var(--muted); transition: color .2s; }
 .auth-link:hover { color: var(--accent); }
 .au-meta { min-height: 18px; padding-inline: 4px; }
+/* The two ways out sit together at the end of the row. margin-inline-start
+   auto rather than leaning on `row between`: in sign-in the hint on the left
+   is hidden, and a lone remaining child would fall back to the start, which
+   would walk Forgot password across the form. */
+.au-meta__out { display: flex; align-items: center; gap: 14px; margin-inline-start: auto; }
 /* "or", as a rule with the word sitting in the gap rather than a line and a label stacked. */
 .auth-or { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: 12px; }
 .auth-or::before, .auth-or::after { content: ""; height: 1px; flex: 1; background: var(--line); }
@@ -31,15 +36,9 @@ html[lang="ar"] .auth-title { font-family: var(--font-ar); line-height: 1.45; le
 .auth-demo:hover { color: var(--text); gap: 10px; }
 
 /* ---- sliding Sign in / Create account switch */
-.auth-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: var(--radius-pill); background: var(--raised); }
-.auth-switch button { position: relative; z-index: 1; padding: 10px; font-size: 13.5px; font-weight: 500; color: var(--muted); border-radius: var(--radius-pill); transition: color .3s; }
-.auth-switch button[aria-selected="true"] { color: var(--text); }
-.auth-switch button:hover { color: var(--text); }
-.auth-switch-pill { position: absolute; inset-block: 4px; inset-inline-start: 4px; width: calc(50% - 4px); border-radius: var(--radius-pill);
-  background: var(--surface); box-shadow: var(--shadow-sm);
-  transition: transform .45s cubic-bezier(.3, 1.3, .5, 1); }
-.auth-switch[data-mode="signup"] .auth-switch-pill { transform: translateX(100%); }
-[dir="rtl"] .auth-switch[data-mode="signup"] .auth-switch-pill { transform: translateX(-100%); }
+/* The Sign in / Create account tab pair is gone, and its .auth-switch rules
+   with it. There is one sign-up and it lives at /signup, so the second tab
+   was a tab that left — now a link beside Forgot password. */
 
 /* ---- collapsing rows (name on sign-up, company name on onboarding) */
 .au-collapse { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .4s cubic-bezier(.2, .8, .2, 1), opacity .3s, margin .4s; }
@@ -331,9 +330,18 @@ html[lang="ar"] .ag .eyebrow:not([dir="ltr"]), html[lang="ar"] .ag-foot .mono, h
 .tb-back { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-size: 13px; flex: none; }
 .tb-back svg.lucide { width: 16px; height: 16px; }
 .tb-back:hover { color: var(--text); }
-.tb-prod { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: var(--text); }
+/* .tb-prod has no min-width of its own: a flex item's automatic minimum is its content's, which here is
+   thumb + gap + .tb-title's own floor below — exactly the "show the thumb and a readable sliver of the
+   name" minimum the crumbs group needs, without hard-coding it twice. */
+.tb-prod { display: inline-flex; align-items: center; gap: 9px; color: var(--text); }
 .tb-prod .prod-thumb { width: 28px; height: 28px; border-radius: 7px; }
-.tb-title { font: 600 16px/1.2 var(--font-display); letter-spacing: -.01em; min-width: 0; }
+/* a positive floor, not 0: .truncate (core.js ui, shared) sets min-width:0 so ellipsis can bite, which also
+   lets flex shrink the title all the way to invisible once something upstream (the assistant panel's
+   reserved padding, issue 8) squeezes the crumbs harder than .tb-meta and the fixed-width buttons beside it
+   can absorb on their own. 56px keeps a handful of characters on screen at any width the crumbs reach, and
+   this rule (platform.css, loaded after app.css) wins the cascade over .truncate's min-width:0 for the
+   properties they share. */
+.tb-title { font: 600 16px/1.2 var(--font-display); letter-spacing: -.01em; min-width: 56px; }
 .tb-status { flex: none; }
 .tb-meta { color: var(--muted); font-size: 12.5px; min-width: 0; }
 .tb-shoot { display: inline-flex; align-items: center; gap: 6px; }
@@ -357,6 +365,39 @@ html[lang="ar"] .ag .eyebrow:not([dir="ltr"]), html[lang="ar"] .ag-foot .mono, h
 [dir="rtl"] .pnav-steps.more-start { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 .pnav-group + .pnav-group::before { content: ""; position: absolute; inset-inline-start: 0; inset-block: 14px; width: 1px; background: var(--line-2); }
 .pnav-steps a.soon { opacity: .55; }
+/* Where each step stands. One dot a step; exactly one is signal red, and it is the production's next action
+   (Overview decides which). Done is filled teal, in-progress is a teal ring, waiting on someone else is a hollow
+   hairline ring, blocked and not-started carry no dot at all - absence is the quietest way to say "nothing here
+   yet", and it keeps the strip calm on a production that has barely started. */
+.step-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; margin-inline-start: 1px; display: block; }
+
+/* ------------------------------------------------------------ scene time-of-day
+   .k-<kind> sets --sc for anything that represents a scene; .k-edge draws the strip's leading colour band.
+   One language, learned on the stripboard, read everywhere a scene appears. */
+.k-int-day { --sc: var(--k-int-day); }
+.k-ext-day { --sc: var(--k-ext-day); }
+.k-int-night { --sc: var(--k-int-night); }
+.k-ext-night { --sc: var(--k-ext-night); }
+.k-dawn { --sc: var(--k-dawn); }
+/* the band needs its own gutter, or it is drawn over the first thing in the row */
+.k-edge { position: relative; padding-inline-start: 11px; }
+.k-edge::before {
+  content: ""; position: absolute; inset-block: 1px; inset-inline-start: 0; width: 3px;
+  background: var(--sc, transparent); border-radius: 2px;
+}
+.step-dot.done { background: var(--accent); }
+.step-dot.part { border: 1.5px solid var(--accent); }
+.step-dot.waiting { border: 1.5px solid var(--line-2); }
+.step-dot.now { background: var(--signal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 22%, transparent); }
+.step-dot.blocked { display: none; }
+.pnav-steps a.active .step-dot.waiting { border-color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .step-dot.now { animation: step-pulse 2.4s ease-in-out infinite; }
+  @keyframes step-pulse {
+    0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 22%, transparent); }
+    50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--signal) 8%, transparent); }
+  }
+}
 
 /* the phase picker */
 .phase-pick { position: relative; flex: none; }

@@ -1,0 +1,239 @@
+/* The sign-up's field set.
+   =========================================================================
+   One look for every control the flow uses, which is the whole of M5: the
+   app had floating labels with icons, the landing had labels above, and the
+   two sat four clicks apart in the same sign-up.
+
+   The rules, from the review: label above, 48px tall, 16px text. The height
+   is a touch target; the 16px is not a preference — anything under it makes
+   iOS zoom the page on focus, and the page never zooms back.
+   ========================================================================= */
+
+.fx { margin-bottom: 1.15rem; }
+.fx__lab {
+  display: flex; align-items: baseline; gap: 0.5rem;
+  margin-bottom: 0.4rem;
+  font-size: var(--t-sm); color: var(--text);
+}
+/* Optional is marked on the one field that is, rather than "required" on the
+   eight that are. The quieter the mark, the better it reads as permission. */
+.fx__opt { font-size: var(--t-xs); color: var(--faint); font-weight: 400; }
+
+.fx__in {
+  width: 100%; height: 48px;
+  padding: 0 0.9rem;
+  font: 400 16px/1.4 var(--body);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  transition: border-color var(--d) var(--e-out), box-shadow var(--d) var(--e-out);
+}
+.fx__in::placeholder { color: var(--faint); }
+.fx__in:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent);
+}
+.fx__hint { margin: 0.35rem 0 0; font-size: var(--t-xs); color: var(--faint); line-height: 1.5; }
+
+/* The error belongs to its field. A single box at the top of a form is a
+   list of things to go and find. */
+.fx__err { margin: 0.35rem 0 0; font-size: var(--t-xs); color: var(--signal); line-height: 1.5; }
+.fx--bad .fx__in,
+.fx--bad .fx__phone,
+.fx--bad .fx__pass,
+.fx--bad .fx__rate { border-color: var(--signal); }
+.fx--bad .fx__in:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 22%, transparent); }
+
+/* ---------------------------------------------------------------- email */
+.fx__typo { margin: 0.35rem 0 0; font-size: var(--t-xs); color: var(--muted); }
+.fx__typo-btn {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--teal); font: inherit; text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------ OTP
+   Six boxes, left to right in both languages: a code is a number, and a
+   number does not reverse. dir="ltr" on the row does that. */
+.fx__otps { display: flex; gap: 0.5rem; }
+.fx__otp {
+  width: 100%; max-width: 56px; height: 60px;
+  text-align: center;
+  font: 600 24px/1 var(--mono);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  transition: border-color var(--d) var(--e-out), box-shadow var(--d) var(--e-out);
+}
+.fx__otp:focus {
+  outline: none; border-color: var(--teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent);
+}
+
+/* --------------------------------------------------------------- mobile
+   The country code is a chip, not a dropdown: every answer it could give is
+   +966, and a dropdown's only contribution would be a way to get it wrong. */
+.fx__phone {
+  display: flex; align-items: stretch;
+  border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--bg); overflow: hidden;
+}
+.fx__phone:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent);
+}
+.fx__cc {
+  display: grid; place-items: center;
+  padding: 0 0.8rem;
+  font: 500 15px/1 var(--mono);
+  color: var(--muted);
+  background: var(--raised);
+  border-inline-end: 1px solid var(--line);
+}
+.fx__in--cc { border: 0; border-radius: 0; box-shadow: none !important; }
+
+/* ------------------------------------------------------------ combobox */
+.fx__combo { position: relative; }
+.fx__list {
+  position: absolute; z-index: 20; inset-inline: 0; top: calc(100% + 4px);
+  max-height: 260px; overflow-y: auto;
+  margin: 0; padding: 0.3rem; list-style: none;
+  background: var(--raised); border: 1px solid var(--line-2);
+  border-radius: var(--r); box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+}
+.fx__list li {
+  padding: 0.6rem 0.7rem; border-radius: var(--r-sm);
+  font-size: var(--t-sm); color: var(--text); cursor: pointer;
+}
+.fx__list li.is-on,
+.fx__list li[aria-selected="true"] { background: color-mix(in srgb, var(--teal) 16%, transparent); }
+@media (hover: hover) { .fx__list li:hover { background: color-mix(in srgb, var(--teal) 12%, transparent); } }
+
+/* ------------------------------------------------------------- day rate
+   The unit sits inside the field, because the number alone is not the claim
+   being made. */
+.fx__rate { position: relative; display: flex; align-items: center; }
+.fx__in--rate { padding-inline-end: 6.5rem; }
+.fx__unit {
+  position: absolute; inset-inline-end: 0.9rem;
+  font-size: var(--t-xs); color: var(--faint); pointer-events: none;
+}
+
+/* ------------------------------------------------------ checks & consent */
+.fx__check { display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; font-size: var(--t-sm); color: var(--text); line-height: 1.55; }
+.fx__check input { width: 20px; height: 20px; margin-top: 1px; flex: none; accent-color: var(--teal); }
+.fx__check--inline { margin-top: 0.6rem; color: var(--muted); }
+.fx__check a { color: var(--teal); }
+
+/* ------------------------------------------------------------- password */
+.fx__pass { position: relative; display: flex; align-items: center; }
+.fx__pass .fx__in { padding-inline-end: 4.5rem; }
+.fx__eye {
+  position: absolute; inset-inline-end: 0.5rem;
+  background: none; border: 0; cursor: pointer;
+  padding: 0.4rem 0.5rem; border-radius: var(--r-sm);
+  font-size: var(--t-xs); color: var(--muted);
+}
+@media (hover: hover) { .fx__eye:hover { color: var(--text); } }
+.fx__bar { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.45rem; }
+.fx__bar i {
+  display: block; height: 4px; width: 0; border-radius: 2px;
+  background: var(--signal); transition: width var(--d) var(--e-out), background var(--d) var(--e-out);
+}
+.fx__bar span { font-size: var(--t-xs); color: var(--faint); white-space: nowrap; }
+.fx__bar::before { content: ""; position: absolute; }
+.fx__bar.is-1 i { background: var(--signal); }
+.fx__bar.is-2 i { background: #c9922f; }
+.fx__bar.is-3 i,
+.fx__bar.is-4 i { background: var(--teal); }
+/* The track the fill runs along, so an empty bar still reads as a bar. */
+.fx__bar { position: relative; }
+.fx__bar i { flex: none; }
+
+/* --------------------------------------------------------- step tracker
+   The connected tracker: one track, filled to where you are. Taken from the
+   approved prototype's .stp, with its names kept so the two can be compared. */
+.stp {
+  list-style: none; margin: 0 0 1.6rem; padding: 0;
+  display: flex; align-items: flex-start; gap: 0;
+}
+.stp li {
+  flex: 1 1 0; position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  text-align: center;
+  font-size: 12.5px; line-height: 1.3; color: var(--faint);
+}
+/* The track, drawn behind each dot back to the one before it. Logical insets,
+   so it mirrors in Arabic without a second rule. */
+.stp li::before {
+  content: ""; position: absolute; top: 14px;
+  inset-inline-start: calc(-50% + 18px); inset-inline-end: calc(50% + 18px);
+  height: 2px; border-radius: 2px; background: var(--line-2);
+  transition: background var(--d-slow) var(--e-out);
+}
+.stp li:first-child::before { display: none; }
+.stp li.done::before, .stp li.cur::before { background: var(--teal); }
+.stp__dot {
+  width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  font: 600 13px/1 var(--body);
+  background: var(--bg); color: var(--faint);
+  border: 1.5px solid var(--line-2);
+  position: relative; z-index: 1;
+  transition: all var(--d) var(--e-out);
+}
+.stp li.done .stp__dot { background: var(--teal); border-color: var(--teal); color: var(--on-primary); }
+.stp li.cur .stp__dot {
+  border-color: var(--teal); color: var(--text);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal) 18%, transparent);
+}
+.stp li.cur { color: var(--text); font-weight: 600; }
+.stp li.done { color: color-mix(in srgb, var(--teal) 70%, var(--text)); }
+.stp__back { display: contents; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+@media (hover: hover) { .stp__back:hover .stp__dot { filter: brightness(1.15); } }
+.stp__back:focus-visible .stp__dot { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+/* Under 620px the labels go: five words under each of four dots is a wall.
+   The line underneath says where you are instead. */
+.stp__sm { display: none; margin: -0.6rem 0 1.4rem; font-size: var(--t-sm); color: var(--muted); }
+.stp__sm b { color: var(--text); }
+@media (max-width: 620px) {
+  .stp__lab { display: none; }
+  .stp__sm { display: block; }
+}
+
+/* ------------------------------------------------------------- calendar */
+.cal__head { display: flex; justify-content: flex-end; gap: 0.4rem; margin-bottom: 0.5rem; }
+.cal__nav {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--raised); border: 1px solid var(--line);
+  color: var(--text); cursor: pointer; font-size: 18px; line-height: 1;
+}
+.cal__nav[disabled] { opacity: 0.35; cursor: default; }
+@media (hover: hover) { .cal__nav:not([disabled]):hover { border-color: var(--teal); } }
+.cal__ms { display: flex; gap: 1.6rem; flex-wrap: wrap; }
+.cal__m { flex: 1 1 260px; min-width: 240px; }
+.cal__name { margin: 0 0 0.5rem; font-size: var(--t-sm); color: var(--text); font-weight: 600; }
+.cal__dow, .cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal__dow span { text-align: center; font-size: var(--t-xs); color: var(--faint); padding-bottom: 0.3rem; }
+.cal__pad { display: block; }
+.cal__d {
+  aspect-ratio: 1; display: grid; place-items: center;
+  border-radius: var(--r-sm); border: 1px solid transparent;
+  background: var(--raised); color: var(--text);
+  font: 400 13px/1 var(--body); cursor: pointer;
+  transition: background var(--d-fast) var(--e-out), color var(--d-fast) var(--e-out);
+  touch-action: none;   /* a drag across days is a drag, not a scroll */
+}
+.cal__d.is-on { background: var(--teal); color: var(--on-primary); }
+.cal__d.is-past { opacity: 0.3; cursor: default; background: transparent; }
+@media (hover: hover) { .cal__d:not(.is-past):not(.is-on):hover { background: var(--line-2); } }
+.cal__hint { margin: 0.7rem 0 0; font-size: var(--t-xs); color: var(--faint); }
+
+/* enterStep() moves focus to each step's title so a screen reader is told the
+   step changed. A mouse user should not see a ring for a focus they did not
+   ask for, and a keyboard user still gets one from :focus-visible. */
+[data-step-title]:focus { outline: none; }
+[data-step-title]:focus-visible { outline: 2px solid var(--teal); outline-offset: 6px; border-radius: var(--r-sm); }

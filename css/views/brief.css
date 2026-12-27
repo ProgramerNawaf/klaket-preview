@@ -8,6 +8,14 @@
 .bf-group-head .count { font: 600 11px/1 var(--font-mono); color: var(--muted); background: var(--raised); border-radius: 6px; padding: 3px 6px; }
 .bf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
 .bf-grid .bf-wide { grid-column: 1 / -1; }
+/* issue 23: a field Saud just filled in from outside this tab, flashed briefly so it isn't missed */
+.field.bf-highlight { border-radius: var(--radius); animation: bf-highlight 5s ease-out; }
+@keyframes bf-highlight {
+  0% { box-shadow: 0 0 0 3px var(--accent-soft); background: var(--accent-soft); }
+  65% { box-shadow: 0 0 0 3px var(--accent-soft); background: var(--accent-soft); }
+  100% { box-shadow: 0 0 0 0 transparent; background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .field.bf-highlight { animation: none; background: var(--accent-soft); } }
 .bf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bf-kv { grid-template-columns: minmax(120px, max-content) 1fr; }
 .bf-pre { white-space: pre-wrap; }
@@ -238,7 +246,7 @@ kbd, .bf-kbd { font: 600 11px/1.5 var(--font-mono); background: var(--raised); b
 .bf-rail-n svg.lucide { width: 12px; height: 12px; }
 .bf-rail-s.is-now .bf-rail-n { background: var(--primary); color: var(--on-primary); }
 .bf-rail-s.has-left .bf-rail-n { background: var(--warn-soft); border: 1px solid var(--warn-line); color: var(--text); }
-.bf-rail-s.is-past:not(.has-left) .bf-rail-n { color: var(--ok); }
+.bf-rail-s.is-done:not(.has-left) .bf-rail-n { color: var(--ok); }
 
 .bf-step { display: grid; gap: 14px; min-width: 0; }
 .bf-step-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

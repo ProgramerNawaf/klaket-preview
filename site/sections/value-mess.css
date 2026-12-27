@@ -6,6 +6,13 @@
    The screen never changes: the mess becomes the answer, and the answer becomes
    the camera, all in one held frame. */
 
+/* The call sheet's own paper, the one surface here that is a prop rather than
+   chrome. Mono allows colour in one place only, the signal, so under it the
+   paper is a neutral: the note still reads as paper, without a second colour
+   on a black and white page. */
+.vmess { --note: #E8D9A8; }
+:root[data-brand='mono'] .vmess { --note: #E9E6E0; }
+
 @property --x {
   syntax: '<percentage>';
   inherits: true;
@@ -14,6 +21,7 @@
 
 .vmess { position: relative; }
 .vm__pin {
+  height: 100vh;
   height: 100svh;
   position: relative;
   overflow: hidden;
@@ -22,44 +30,50 @@
 }
 
 .vm__world { position: absolute; inset: 0; }
+.vm__slide { position: absolute; inset: 0; }
+/* No box of its own unless a phone asks for one. */
+.vm__edge { display: contents; }
 /* The mess lives to the left of the edge, the answer to the right of it. */
-.vm__world--mess { clip-path: inset(0 max(0px, calc(100% - var(--x))) 0 0); }
-.vm__world--kept { clip-path: inset(0 0 0 max(0px, var(--x))); }
+.vm__world--mess { clip-path: inset(0 max(0px, calc(100% - var(--x, 112%))) 0 0); }
+.vm__world--kept { clip-path: inset(0 0 0 max(0px, var(--x, 112%))); }
 
 /* ---- the pile ---- */
 .vm__pile { position: absolute; inset: 0; z-index: 2; }
 .vm__card {
   position: absolute;
-  width: clamp(190px, 21vw, 268px);
+  width: clamp(236px, 25vw, 320px);
   background: var(--surface);
-  border-radius: 12px;
-  padding: .7rem .8rem .8rem;
+  border-radius: 14px;
+  padding: .85rem .95rem .95rem;
   box-shadow: 0 1px 0 0 rgba(246,235,217,.07) inset, 0 22px 50px -22px rgba(0,0,0,.9);
   will-change: transform, opacity;
 }
-.vm__top { display: flex; align-items: center; gap: .45rem; margin-bottom: .45rem; }
-.vm__icon { font-size: 1rem; line-height: 1; filter: saturate(.85); }
-.vm__app { font-family: var(--mono); font-size: .625rem; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
-.vm__time { margin-inline-start: auto; font-size: .625rem; color: var(--faint); font-family: var(--mono); }
-.vm__who { font-weight: 600; font-size: .8125rem; margin-bottom: .15rem; }
-.vm__body { font-size: .78rem; color: var(--muted); line-height: 1.45; }
+.vm__top { display: flex; align-items: center; gap: .55rem; margin-bottom: .55rem; }
+/* The app's own mark, at the size a phone draws it. No desaturation: the
+   whole point of the pile is that the crew recognises every logo in it. */
+.vm__icon { flex: none; width: 1.55rem; height: 1.55rem; line-height: 0; }
+.vm__icon svg { display: block; width: 100%; height: 100%; }
+.vm__app { font-family: var(--mono); font-size: .6875rem; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.vm__time { margin-inline-start: auto; font-size: .6875rem; color: var(--faint); font-family: var(--mono); }
+.vm__who { font-weight: 600; font-size: .9375rem; margin-bottom: .2rem; }
+.vm__body { font-size: .875rem; color: var(--muted); line-height: 1.5; }
 
 .vm__card--note {
-  background: #E8D9A8;
+  background: var(--note);
   color: var(--ink);
-  width: clamp(130px, 13vw, 172px);
+  width: clamp(158px, 16vw, 208px);
   border-radius: 2px;
   box-shadow: 0 16px 34px -16px rgba(0,0,0,.85);
 }
 .vm__card--note .vm__app, .vm__card--note .vm__time { color: rgba(18,18,18,.5); }
-.vm__card--note .vm__who { color: rgba(18,18,18,.75); font-size: .7rem; }
-.vm__card--note .vm__body { color: var(--ink); font-family: var(--mono); font-size: .8rem; }
+.vm__card--note .vm__who { color: rgba(18,18,18,.75); font-size: .8rem; }
+.vm__card--note .vm__body { color: var(--ink); font-family: var(--mono); font-size: .9rem; }
 
 /* ---- the paper that keeps falling ---- */
 .vm__fall { position: absolute; inset: -12% 0 -12% 0; z-index: 1; pointer-events: none; }
 .vm__scrap {
   position: absolute; top: 0;
-  background: #E8D9A8; color: rgba(18,18,18,.72);
+  background: var(--note); color: rgba(18,18,18,.72);
   font-family: var(--mono); font-size: .625rem;
   padding: .3em .5em; border-radius: 1px; white-space: nowrap;
   opacity: .5; box-shadow: 0 8px 18px -10px rgba(0,0,0,.8);
@@ -100,7 +114,7 @@
   position: absolute;
   z-index: 5;
   top: -14%; bottom: -14%;
-  left: var(--x);
+  left: var(--x, 112%);
   width: clamp(44px, 5.5vw, 78px);
   margin-left: clamp(-39px, -2.75vw, -22px);
   transform: rotate(6deg);
@@ -119,17 +133,128 @@
 
 @media (max-width: 900px) { .vm__world--kept .vm__head { top: 9%; } }
 @media (max-height: 680px) { .vm__world--kept .vm__head { top: 6%; } }
+/* A card was half the screen wide here, so two of them could not stand beside
+   each other whatever the layout asked for, and the pile dealt them on top of
+   one another instead. Under 43vw two fit with their gutters, which is what
+   lets the phone layout below place them in columns at all.
+
+   The message is also cut to three lines. A four line card makes its row
+   taller than the next one, and a row of unequal cards is what reads as cards
+   overlapping even when they do not. The point of the pile is the count and
+   the logos, not reading every word of every one. */
 @media (max-width: 760px) {
-  .vm__card { width: clamp(150px, 46vw, 210px); padding: .55rem .6rem .65rem; }
-  .vm__card--note { width: clamp(110px, 32vw, 140px); }
-  .vm__body { font-size: .72rem; }
+  .vm__card { width: clamp(132px, 43vw, 184px); padding: .5rem .6rem .6rem; border-radius: 12px; }
+  .vm__card--note { width: clamp(116px, 38vw, 160px); }
+  .vm__icon { width: 1.15rem; height: 1.15rem; }
+  .vm__top { margin-bottom: .4rem; }
+  .vm__app, .vm__time { font-size: .625rem; letter-spacing: .08em; }
+  .vm__who { font-size: .8rem; }
+  .vm__body,
+  .vm__card--note .vm__body {
+    font-size: .75rem;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* ---- what this scene costs a phone, every frame of the wipe ----
+     The edge moves the bar with `left`, and both worlds are clipped against
+     it, so the whole screen is repainted on every frame of the scroll. What
+     makes that repaint expensive is blur: a 50px shadow under each of eight
+     cards and a 60px one under the bar are re-blurred each time. Flat, short
+     shadows keep the cards lifted off the ground and cost almost nothing.
+
+     will-change is dropped with them. It buys a composited layer per card,
+     which is the right trade when a card is being transformed on its own and
+     the wrong one when eight of them sit in a layer that is already being
+     repainted as a whole: nine layers to hold in memory on a phone, for no
+     frame saved. */
+  .vm__card {
+    box-shadow: 0 1px 0 0 rgba(246, 235, 217, .07) inset, 0 6px 14px -8px rgba(0, 0, 0, .85);
+    will-change: auto;
+  }
+  .vm__card--note { box-shadow: 0 4px 10px -7px rgba(0, 0, 0, .8); }
+  .vm__bar { box-shadow: none; }
+  /* A blend mode makes its own compositing pass for as long as the element is
+     in the tree, and this one exists for a flash lasting a tenth of a second.
+     On a phone the flash is simply white. */
+  .vm__flash { mix-blend-mode: normal; }
+
+  /* ---- the wipe, made out of transforms ----
+     A clip-path whose geometry changes every frame repaints everything inside
+     it, and here that is the whole viewport, at three device pixels to one,
+     for every frame of a scroll made with a thumb. That is the cost, and it
+     cannot be trimmed away: it is what the technique does.
+
+     The same reveal, done with transforms, costs nothing per frame. The world
+     is a window the width of the screen: move it by the edge, and move what is
+     inside it the other way by the same amount, and the words stay exactly
+     where they were while the window uncovers them. Two transforms, both of
+     them handed to the compositor, nothing repainted.
+
+     The mess needs no clip at all - the answer is opaque and covers whatever
+     it reaches - but it does need a stacking context of its own, or the pile
+     inside it (z-index 2) paints over an answer that has none. */
+  .vm__world--mess {
+    clip-path: none;
+    z-index: 1;
+  }
+  .vm__world--kept {
+    clip-path: none;
+    z-index: 3;
+    overflow: hidden;
+    /* Clamped the way the clip clamped it. The edge runs past zero and into
+       negative numbers at the end of the move; inset() was reading that
+       through max(0px, ...) and simply stopping at the edge of the screen. A
+       transform has no such opinion, so it carried on and slid the answer back
+       off the screen it had just covered. */
+    transform: translateX(max(0px, var(--x, 112%)));
+    will-change: transform;
+  }
+  .vm__world--kept .vm__slide {
+    transform: translateX(calc(-1 * max(0px, var(--x, 112%))));
+    will-change: transform;
+  }
+  /* The last thing in this scene still being moved by layout. `left` on the
+     striped edge meant a position recalculated and a 78px column of 45 degree
+     stripes repainted on every frame of the sweep. The wrapper takes the same
+     journey as a transform and the bar sits still inside it. */
+  .vm__edge {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    /* Not clamped, unlike the world it travels with. The clamp exists to stop
+       the answer sliding back off the screen it covered; the edge is supposed
+       to carry on past zero and leave, which is how it did it when `left` was
+       moving it. Clamping it parked a striped column on the left of the
+       screen for the rest of the section. */
+    transform: translateX(var(--x, 112%));
+    will-change: transform;
+  }
+  .vm__edge .vm__bar { left: 0; }
+}
+
+/* A short phone has no room for a bank of cards above the words, four lines of
+   words, and a bank below. The cards give up the room, not the sentence. */
+@media (max-width: 760px) and (max-height: 650px) {
+  .vm__card { width: clamp(148px, 46vw, 196px); padding: .45rem .55rem .55rem; border-radius: 11px; }
+  .vm__card--note { width: clamp(110px, 33vw, 146px); }
+  .vm__icon { width: 1.05rem; height: 1.05rem; }
+  .vm__top { margin-bottom: .35rem; }
+  .vm__who { font-size: .76rem; }
+  .vm__body { font-size: .7rem; line-height: 1.4; }
+  .vm__line { font-size: var(--t-xl); }
 }
 
 /* Reduced motion keeps the argument and drops the choreography. */
 .vmess.is-still .vm__pin { height: auto; padding-block: var(--sec); --x: 0%; }
 .vmess.is-still .vm__world { position: static; clip-path: none; }
 .vmess.is-still .vm__fall, .vmess.is-still .vm__bar, .vmess.is-still .vm__flash { display: none; }
-.vmess.is-still .vm__pile { position: static; display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.vmess.is-still .vm__pile { position: static; display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .vmess.is-still .vm__card { position: static; width: auto; }
 .vmess.is-still .vm__head { position: static; transform: none; margin-block: 2rem; }
 
@@ -181,12 +306,17 @@
   text-align: center;
   padding-inline: .35rem;
 }
-/* The line runs between the nodes, not under them, so it reads as a hand-off. */
+/* The line runs between the nodes, not under them, so it reads as a hand-off.
+   Each node draws the segment behind it, back towards the one it came from,
+   so it has to start from the inline start rather than from the left: in
+   Arabic the chain is dealt right to left, and a physical `left` drew every
+   segment on the wrong side — the first agent lost the line to its neighbour
+   and the last one grew a tail into empty space. */
 .vm__node::before {
   content: '';
   position: absolute;
   top: 34px;
-  left: calc(-50% + 34px);
+  inset-inline-start: calc(-50% + 34px);
   width: calc(100% - 68px);
   height: 1.5px;
   background: rgba(246, 235, 217, .28);
@@ -225,7 +355,8 @@
 .vm__node.is-live .vm__dot svg { stroke: var(--teal-deep); opacity: 1; }
 .vm__dots {
   position: absolute;
-  top: -16px; right: -18px;
+  top: -16px;
+  inset-inline-end: -18px;
   display: flex;
   gap: 4px;
   padding: 6px 8px;
@@ -253,8 +384,33 @@
   .vm__node:nth-child(4)::before { display: none; }
   .vm__dot { width: 54px; height: 54px; }
   .vm__dot svg { width: 24px; height: 24px; }
-  .vm__node::before { top: 27px; left: calc(-50% + 27px); width: calc(100% - 54px); }
+  .vm__node::before { top: 27px; inset-inline-start: calc(-50% + 27px); width: calc(100% - 54px); }
   .vm__node-label { font-size: var(--t-xs); }
 }
 
-.vmess.is-still .vm__chain { position: static; transform: none; opacity: 1; margin-top: 2.5rem; }
+/* The chain centres itself with the `translate` property, not with transform,
+   and resetting transform leaves translate exactly where it was: the chain
+   stayed shifted by half its own size, half off the left edge and sitting on
+   the heading above it. Both have to be said. This only ever showed under
+   reduced motion before; a phone takes this path now, so it had to be right. */
+.vmess.is-still .vm__chain {
+  position: static;
+  transform: none;
+  translate: none;
+  opacity: 1;
+  margin-top: 2.5rem;
+  margin-inline: auto;
+}
+
+/* The phase strip pins itself to the bottom of a screen that no longer exists
+   once the scene is a column, so it was landing in the section below. */
+.vmess.is-still .vm__phases {
+  position: static;
+  margin-top: 2rem;
+  flex-wrap: wrap;
+}
+
+/* With both worlds in flow, the answer needs air above it rather than the
+   absolute offset it used when it was a screen of its own. */
+.vmess.is-still .vm__world--kept { padding-block: var(--sec) 0; }
+.vmess.is-still .vm__world--kept .vm__head { margin-top: 0; }

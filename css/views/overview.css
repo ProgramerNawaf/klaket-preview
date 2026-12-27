@@ -12,7 +12,9 @@
 .ov-eyebrow { color: var(--accent); }
 .ov-title { margin: 0; font: 500 clamp(30px, 4vw, 44px)/1.08 var(--font-display); letter-spacing: -.01em; text-wrap: balance; }
 .ov-title .ar { font-size: .6em; opacity: .7; margin-inline-start: 10px; }
-.ov-summary { margin: 0; color: var(--text-2); max-width: 56ch; }
+/* a proper subtitle rung (h2-size) between the 44px display title and the 11-12.5px eyebrow/chips, instead of
+   falling straight to body text size */
+.ov-summary { margin: 0; color: var(--text-2); max-width: 56ch; font-size: var(--h2-size, 20px); line-height: 1.4; font-weight: 400; }
 .ov-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 4px; }
 .ov-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--text);
   background: rgba(246, 235, 217, .12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1px rgba(246, 235, 217, .14); }
@@ -142,7 +144,9 @@
 .ov-group-label { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; }
 .ov-group-label b { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; letter-spacing: 0;
   background: color-mix(in srgb, var(--pc) 22%, transparent); color: var(--pc); }
-:root[data-theme="dark"] .ov-gnum { color: var(--accent); }
+/* --pc (phase-band) is the raw brand teal in both themes, fine as a fill but 2.0:1 as text on ink; dark mode
+   swaps just the text colour for --accent, the tint already built for teal-as-text on a dark surface. */
+:root[data-theme="dark"] .ov-group-label b { color: var(--accent); }
 .ov-group-cards { display: flex; gap: 10px; flex: 1; }
 .ov-garrow { flex: none; align-self: center; display: grid; place-items: center; width: 18px; color: color-mix(in srgb, var(--pc) 70%, var(--faint)); }
 .ov-garrow svg.lucide { width: 18px; height: 18px; animation: ov-nudge 2.4s ease-in-out infinite; }

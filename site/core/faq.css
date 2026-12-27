@@ -17,7 +17,7 @@
   color: var(--text);
   transition: color var(--d-fast) var(--e-out);
 }
-.faq__q:hover { color: var(--accent); }
+@media (hover: hover) { .faq__q:hover { color: var(--accent); } }
 .faq__n { font-family: var(--mono); font-size: var(--t-xs); color: var(--faint); font-weight: 500; flex: none; width: 2.2em; letter-spacing: 0.1em; }
 
 /* The marker is the clapperboard's stick: closed it lies flat, open it lifts. */

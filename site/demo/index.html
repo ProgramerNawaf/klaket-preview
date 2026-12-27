@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-tone="identity">
 <head>
 <meta charset="utf-8">
 <!-- The brand is set before the first paint, or the page flashes the other one. -->
@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="../core/base.css">
 <link rel="stylesheet" href="../core/nav.css">
 <link rel="stylesheet" href="demo.css">
-<link rel="stylesheet" href="../core/theme.css">
+<link rel="stylesheet" href="../core/analytics.css">
 
 </head>
 <body class="dm-page">
@@ -165,7 +165,7 @@
 
         <noscript>
           <p class="dmf__noscript">This form needs JavaScript to send. With it switched off, email the details
-            to <a href="mailto:hello@klaket.com">hello@klaket.com</a> instead and we will reply the same way.</p>
+            to <a href="mailto:hello@klaket.ai">hello@klaket.ai</a> instead and we will reply the same way.</p>
         </noscript>
       </form>
 
@@ -188,7 +188,7 @@
         <!-- PLACEHOLDER-CONTACT: Klaket has no published inbox yet. Replace this address everywhere it
              appears on this page (here and in the noscript block) before the site goes live. -->
         <p class="dm__contact">Prefer email? Write to
-          <a href="mailto:hello@klaket.com">hello@klaket.com</a>.</p>
+          <a href="mailto:hello@klaket.ai">hello@klaket.ai</a>.</p>
       </aside>
 
     </div>
@@ -197,9 +197,8 @@
 
 <footer class="dm__foot">
   <div class="wrap dm__foot-in">
-    <a class="dm__foot-brand" href="../">
+    <a class="dm__foot-brand" href="../../" aria-label="Klaket, home">
       <img src="../../brand/klaket-mark-on-dark.svg" alt="" width="22" height="22" decoding="async">
-      <span>KLAKET</span>
     </a>
     <span class="muted">© 2026 Klaket</span>
     <span class="ar" dir="rtl" lang="ar">كل شغل يبدأ بكلاكيت.</span>
@@ -213,9 +212,9 @@
 <script src="../core/data.js"></script>
 <script src="../core/nav.js"></script>
 <script src="../../js/config.js"></script>
+<script src="../core/analytics.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="demo.js"></script>
-<script src="../core/theme.js"></script>
 
 </body>
 </html>

@@ -242,3 +242,10 @@
   margin-inline-end: auto;
 }
 .dm__foot .ar { font-size: var(--t-sm); color: var(--muted); }
+
+/* Thumbs, not cursors: the two links here that are smaller than a fingertip
+   get the hit area grown around them, without moving what is drawn. */
+@media (max-width: 760px) {
+  .dm__contact a, .dm__foot-brand { position: relative; display: inline-block; }
+  .dm__contact a::after, .dm__foot-brand::after { content: ''; position: absolute; inset: -12px -10px; }
+}

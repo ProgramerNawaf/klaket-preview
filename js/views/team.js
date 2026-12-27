@@ -82,7 +82,7 @@ MPH.view('team', {
 
     return `
       <div class="page">
-        ${ui.pageHead({ title: 'Team', sub: `${esc(org.name)}${org.name_ar ? ` · <span class="ar">${esc(org.name_ar)}</span>` : ''} · unlimited seats. Everyone gets exactly the access their role allows, enforced by the database.`,
+        ${ui.pageHead({ title: 'Team', sub: `${esc(org.name)}${org.name_ar ? ` · <span class="ar">${esc(org.name_ar)}</span>` : ''}. Everyone gets exactly the access their role allows, enforced by the database.`,
           actions: `${isOwner ? `<button class="btn btn-outline" data-rename>${ui.icon('pencil')}Rename workspace</button>` : ''}${d.canInvite ? `<button class="btn btn-primary" data-invite>${ui.icon('user-plus')}Invite someone</button>` : ''}` })}
 
         ${ui.panel({ title: `Members · ${d.members.length}`, icon: 'users-round', flush: true, body: `<div class="table-wrap"><table class="table">

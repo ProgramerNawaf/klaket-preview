@@ -71,6 +71,14 @@
   color-scheme: dark;
 }
 
+/* A section's air is generous on a laptop and most of a screen on a phone:
+   11vh plus 4rem came to 154px top AND bottom there, so two fifths of every
+   phone screen was the gap between one section and the next. Halved here,
+   which is what closes the hole between the carousel and the questions. */
+@media (max-width: 760px) {
+  :root { --sec: clamp(3.25rem, 6vh + 2rem, 5.5rem); }
+}
+
 .on-paper {
   --bg: #FBF5EC;
   --bg-deep: #F3E7D3;
@@ -99,26 +107,124 @@
   --accent: var(--teal-pale);
 }
 
-/* ===================================================================== mono
-   A second brand reading of the same identity: black and white carry it, and
-   signal red is the only colour left. It is a reduction, not a different brand,
-   so the shapes, the type and the stripes are untouched.
+/* ============================================================ forest tone
+   The owner's pick for their page (2026-11-08), from the MPH deck: a forest
+   green slate, lime where colour is allowed, apricot as the one signal, cream
+   type on a near-black green ground. Set with data-tone="forest" on <html>:
+   the part previews and the owner's direction carry it, the other directions
+   keep the teal identity. The slot names stay (--teal is the slate colour,
+   --teal-tint the accent) so every module follows without a rewrite, and 3D
+   scenes follow too because readPalette() reads <html>. Mono wins over it. */
+:root[data-tone='forest']:not([data-brand='mono']) {
+  --ink: #0B1413;
+  --paper: #F5F4EF;
+  --teal: #13312F;
+  --teal-deep: #0C2220;
+  --signal: #FAB771;       /* apricot, the one alarm */
+  --teal-tint: #ACD062;    /* lime: colour as text on ink */
+  --teal-pale: #BED985;
 
-   Two rules make every existing module follow it without being rewritten:
-   anything drawn ON --teal writes in --paper, so --teal must stay dark and
-   --paper light; and --accent is the one place colour is allowed, so it becomes
-   the red rather than a grey. Set with data-brand="mono" on <html>. */
+  --bg-deep: #070E0D;
+  --surface: #13201E;
+  --raised: #1A2927;
+  --raised-2: #223431;
+  --muted: #9DA8A2;        /* 7.5:1 on ink */
+  --faint: #7A8580;        /* 4.7:1 on ink */
+  --line: rgba(245, 244, 239, 0.12);
+  --line-2: rgba(245, 244, 239, 0.22);
+  /* A forest button would vanish on a forest-black ground: actions are lime. */
+  --primary: var(--teal-tint);
+  --on-primary: var(--ink);
+}
+:root[data-tone='forest']:not([data-brand='mono']) .on-paper {
+  --bg: #F7F6F1;
+  --bg-deep: #EDEBE3;
+  --raised: #EDEBE3;
+  --raised-2: #E2DFD5;
+  --muted: #5F6662;
+  --faint: #5E6460;
+  --line: rgba(11, 20, 19, 0.1);
+  --line-2: rgba(11, 20, 19, 0.18);
+  --accent: var(--teal);   /* lime fails on cream; forest reads at 12:1 */
+  --primary: var(--teal);
+  --on-primary: var(--paper);
+}
+:root[data-tone='forest']:not([data-brand='mono']) .on-teal {
+  --bg-deep: #081A18;
+  --surface: #13312F;
+  --raised: #1A3F3C;
+  --muted: #A9BDB6;
+  --faint: #8BA29A;
+  --line: rgba(245, 244, 239, 0.16);
+  --line-2: rgba(245, 244, 239, 0.28);
+}
+
+/* ========================================================= identity tone
+   The landing page's reading of the identity, in the four colours the brand
+   kit actually draws with and nothing else: ink #121212, cream #F6EBD9, the
+   teal #0F5C57 and the red #F2483A (docs/brand/identity-source/*.svg carry
+   exactly these four).
+
+   The order is the owner's: black and white carry it, the green and the red
+   are the two seconds. Black and white here are the identity's own, the warm
+   ink and cream rather than the pure #000/#FFF of the mono reduction, because
+   the kit has no pure black or white in it.
+
+   The base tokens above are already that page: an ink ground, cream type, the
+   teal as a surface, the teal tint where colour has to be read, the red as the
+   one signal. The only thing out of order is the button, which the four-colour
+   brand fills in teal. So this tone moves the fill to black and white and
+   changes nothing else: every action and every rule is ink or cream, the green
+   is a surface and a link, the red is the one thing that is wrong.
+
+   Set with data-tone="identity" on <html>. ?brand=mono still shows the pure
+   black and white reduction for a comparison. */
+:root[data-tone='identity']:not([data-brand='mono']) {
+  --primary: var(--paper);
+  --on-primary: var(--ink);
+}
+/* On cream the pair flips, or a cream button would be invisible on paper. */
+:root[data-tone='identity']:not([data-brand='mono']) .on-paper {
+  --primary: var(--ink);
+  --on-primary: var(--paper);
+}
+/* On the teal panel the button stays cream; its text is the panel's own dark
+   teal rather than ink, which is the pair the brand guarantees there. */
+:root[data-tone='identity']:not([data-brand='mono']) .on-teal {
+  --primary: var(--paper);
+  --on-primary: var(--teal-deep);
+}
+
+/* ===================================================================== mono
+   A second brand reading of the same identity, in three colours and in this
+   order: black and white carry it, a deep teal is the second, and signal red
+   is the third and is only ever a signal. It is a reduction, not a different
+   brand, so the shapes, the type and the stripes are untouched.
+
+   The order is what the slots encode. Black and white are --ink, --paper,
+   --text and --primary: every action and every rule is one of them. The teal
+   is --teal, the slate's own body, so it arrives as a surface a crew sees
+   rather than as text they read. The red is --signal and --accent, kept for
+   the one thing on a screen that is wrong.
+
+   Two rules make every existing module follow without being rewritten:
+   anything drawn ON --teal writes in --paper, so --teal has to stay dark
+   enough to carry white; and --accent is the one place colour is allowed.
+   Set with data-brand="mono" on <html>. */
 
 :root[data-brand='mono'] {
   --ink: #000000;
   --paper: #FFFFFF;
   /* The slate body. Dark, because a real clapperboard is, but not the page's
      own black: lit in 3D a #1F1F1F board sinks into a #0A0A0A ground. */
-  --teal: #2B2B2B;
-  --teal-deep: #121212;
-  --signal: #F2483A;
-  --teal-tint: #FFFFFF;     /* teal used as text becomes plain white */
-  --teal-pale: #D4D4D4;
+  --teal: #0F5C57;          /* the second colour: the slate's body */
+  --teal-deep: #0A3E3A;
+  --signal: #F2483A;        /* the third: the one thing that is wrong */
+  /* --teal is a surface, not a voice: at 2.5:1 on the page's black it cannot
+     be read as text. Where a module writes IN the brand colour it gets this
+     lifted shade instead, which clears AA on ink at 6.6:1. */
+  --teal-tint: #4FA9A0;
+  --teal-pale: #9BD1CB;
 
   --bg: #0A0A0A;
   --bg-deep: #000000;
@@ -148,19 +254,24 @@
   --line: rgba(0, 0, 0, 0.12);
   --line-2: rgba(0, 0, 0, 0.22);
   --accent: #D93A2B;        /* #F2483A on white is 3.3:1, this shade clears AA */
+  /* On cream the teal is readable on its own, so it keeps its real value. */
+  --teal-tint: #0F5C57;
   --primary: #000000;
   --on-primary: #FFFFFF;
 }
 
+/* A panel that sits ON the second colour: the ground is the teal itself, and
+   everything on it is white, because that is the pair the brand guarantees. */
 :root[data-brand='mono'] .on-teal {
-  --bg: #151515;
-  --bg-deep: #000000;
-  --surface: #1F1F1F;
-  --raised: #282828;
+  --bg: #0F5C57;
+  --bg-deep: #0A3E3A;
+  --surface: #146B65;
+  --raised: #1A7A73;
   --text: #FFFFFF;
-  --muted: #A8A8A8;
-  --faint: #7C7C7C;
-  --line: rgba(255, 255, 255, 0.16);
-  --line-2: rgba(255, 255, 255, 0.28);
+  --muted: #BBD9D5;
+  --faint: #93BDB8;
+  --line: rgba(255, 255, 255, 0.18);
+  --line-2: rgba(255, 255, 255, 0.3);
+  --teal-tint: #FFFFFF;
   --accent: #F2483A;
 }

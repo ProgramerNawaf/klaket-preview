@@ -1,0 +1,304 @@
+/* The join flow. Four steps on one page, in the site's own voice: the slate's
+   mono for anything a crew reads off a board (step numbers, the month, a rate),
+   Cairo for the question being asked, and the four colours and nothing else.
+
+   It is a form, so it is quieter than the landing page it came from. The page
+   that sells has motion; the page that asks for your day rate should get out
+   of the way and let you answer. */
+
+.join { padding-block: clamp(5rem, 12vh, 8rem) clamp(3rem, 8vh, 5rem); }
+
+.jn-wrap {
+  width: min(100% - var(--gut) * 2, 56rem);
+  margin-inline: auto;
+}
+
+/* ---- the rail: which of the four you are on ---- */
+.jn-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin: 0 0 clamp(2rem, 5vh, 3rem);
+  padding: 0;
+  list-style: none;
+}
+.jn-rail__i { display: flex; align-items: baseline; gap: 0.45rem; color: var(--faint); }
+.jn-rail__i.is-done { color: var(--muted); }
+.jn-rail__i.is-on { color: var(--text); }
+.jn-rail__n { font-size: var(--t-xs); }
+.jn-rail__i.is-on .jn-rail__n { color: var(--accent); }
+.jn-rail__t { font-size: var(--t-sm); }
+
+/* ---- the question ---- */
+.jn-h {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: var(--t-2xl);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.6rem;
+}
+.jn-sub { color: var(--muted); font-size: var(--t-base); line-height: 1.6; margin: 0 0 clamp(1.5rem, 4vh, 2.25rem); max-width: 46ch; }
+.jn-note { color: var(--faint); font-size: var(--t-sm); margin-top: 1.25rem; }
+.jn-hint { color: var(--faint); font-size: var(--t-xs); margin: 0.4rem 0 0; }
+
+/* ---- step 1: which side are you on ---- */
+.jn-cards { display: grid; gap: 0.9rem; grid-template-columns: 1fr; }
+@media (min-width: 46rem) { .jn-cards { grid-template-columns: repeat(2, 1fr); } }
+
+.jn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.15rem 1.2rem;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--d-fast) var(--e-out), background-color var(--d-fast) var(--e-out);
+}
+.jn-card.is-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+@media (hover: hover) { .jn-card:not(.is-on):hover { border-color: var(--line-2); } }
+
+.jn-card__top { display: flex; align-items: center; gap: 0.6rem; }
+.jn-card__label { font-family: var(--display); font-weight: 700; font-size: var(--t-lg); }
+.jn-card__tick {
+  margin-inline-start: auto;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-2);
+}
+.jn-card.is-on .jn-card__tick { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px var(--bg); }
+.jn-card__line { color: var(--text); font-size: var(--t-sm); }
+.jn-card__bul { margin: 0.25rem 0 0; padding-inline-start: 1.1rem; color: var(--muted); font-size: var(--t-sm); line-height: 1.6; }
+.jn-card__next { margin-top: auto; padding-top: 0.5rem; color: var(--faint); font-size: var(--t-xs); }
+
+/* ---- step 2: the crafts ---- */
+.jn-picks {
+  display: flex; flex-wrap: wrap; gap: 0.5rem;
+  margin: 0 0 1.5rem; padding: 0.8rem; list-style: none;
+  border-radius: var(--r); border: 1px dashed var(--line-2); min-height: 3.4rem;
+}
+.jn-picks__empty { color: var(--faint); font-size: var(--t-sm); align-self: center; }
+.jn-pick {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.75rem;
+  border-radius: var(--r-pill); background: var(--raised); font-size: var(--t-sm);
+}
+.jn-pick.is-head { background: var(--accent); color: var(--on-primary, var(--ink)); }
+.jn-pick__badge { font-size: var(--t-xs); opacity: 0.8; }
+.jn-pick__set { font-size: var(--t-xs); color: var(--muted); text-decoration: underline; }
+.jn-pick__rm { width: 1.3rem; height: 1.3rem; border-radius: 50%; line-height: 1; font-size: 1rem; color: inherit; opacity: 0.7; }
+.jn-pick__rm:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
+
+.jn-group { margin-bottom: 1.1rem; }
+.jn-group__d { color: var(--faint); font-size: var(--t-xs); margin: 0 0 0.45rem; }
+.jn-group__r { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.jn-pill {
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--t-sm);
+  transition: color var(--d-fast) var(--e-out), border-color var(--d-fast) var(--e-out), background-color var(--d-fast) var(--e-out);
+}
+.jn-pill.is-on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+@media (hover: hover) { .jn-pill:not(.is-on):hover { color: var(--text); border-color: var(--line-2); } }
+
+/* ---- step 3: rate and the month ---- */
+.jn-field { margin-bottom: clamp(1.75rem, 4vh, 2.5rem); }
+.jn-field label { display: block; font-size: var(--t-sm); color: var(--muted); margin-bottom: 0.4rem; }
+.jn-field label b { color: var(--text); font-weight: 600; }
+.jn-input {
+  width: 100%; max-width: 16rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--bg-deep);
+  color: var(--text);
+  font-size: var(--t-lg);
+}
+.jn-input:focus-visible { border-color: var(--accent); outline: none; }
+
+.jn-cal__name { font-family: var(--display); font-weight: 700; font-size: var(--t-lg); margin: 0 0 0.7rem; }
+.jn-cal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; max-width: 26rem; }
+.jn-cal__dow {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem;
+  max-width: 26rem; margin-bottom: 0.3rem;
+}
+.jn-cal__dow span { text-align: center; color: var(--faint); font-family: var(--mono); font-size: var(--t-xs); }
+.jn-cal__pad { aspect-ratio: 1; }
+.jn-cal__day {
+  aspect-ratio: 1;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--r-sm, 6px);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  transition: border-color var(--d-fast) var(--e-out), background-color var(--d-fast) var(--e-out), color var(--d-fast) var(--e-out);
+}
+.jn-cal__day[disabled] { opacity: 0.3; cursor: default; }
+.jn-cal__day.is-busy { color: var(--text); border-style: dashed; border-color: var(--signal); background: color-mix(in srgb, var(--signal) 18%, transparent); }
+@media (hover: hover) { .jn-cal__day:not([disabled]):not(.is-busy):hover { border-color: var(--line-2); color: var(--text); } }
+
+.jn-cal__legend { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.9rem; color: var(--faint); font-size: var(--t-xs); }
+.jn-key { width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--line); display: inline-block; }
+.jn-key--busy { border-style: dashed; border-color: var(--signal); background: color-mix(in srgb, var(--signal) 18%, transparent); }
+.jn-key--free { margin-inline-start: 0.7rem; }
+.jn-cal__count { margin-inline-start: auto; color: var(--muted); }
+
+/* ---- step 4: what you built, and what a request looks like ---- */
+.jn-ready { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 52rem) { .jn-ready { grid-template-columns: 0.85fr 1.15fr; align-items: start; } }
+
+.jn-prof { padding: 1.2rem; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); }
+.jn-prof__head { font-family: var(--display); font-weight: 700; font-size: var(--t-xl); margin: 0; }
+.jn-prof__more { color: var(--muted); font-size: var(--t-sm); margin: 0.3rem 0 0; }
+.jn-prof__rate { color: var(--accent); font-size: var(--t-sm); margin: 0.6rem 0 0; }
+.jn-str { margin-top: 1rem; }
+.jn-str__bar { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+.jn-str__bar i { display: block; height: 100%; background: var(--accent); transition: width var(--d) var(--e-out); }
+.jn-str__t { color: var(--faint); font-size: var(--t-xs); margin: 0.4rem 0 0; }
+
+.jn-req { margin: 0; }
+.jn-req__cap { color: var(--faint); font-size: var(--t-xs); margin-bottom: 0.45rem; }
+.jn-req__card { padding: 1.2rem; border-radius: var(--r-lg); border: 1px solid var(--line-2); background: var(--bg-deep); }
+.jn-req__chip { color: var(--signal); font-size: var(--t-xs); margin: 0 0 0.6rem; }
+.jn-req__who { font-size: var(--t-base); margin: 0; }
+.jn-req__meta { color: var(--muted); font-size: var(--t-sm); margin: 0.35rem 0 0.8rem; }
+.jn-req__free { color: var(--accent); font-size: var(--t-sm); margin: 0 0 0.9rem; }
+.jn-req__offer {
+  display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.8rem;
+  padding: 0.75rem 0; border-block: 1px solid var(--line);
+  color: var(--muted); font-size: var(--t-sm);
+}
+.jn-req__offer b { color: var(--text); text-align: end; }
+.jn-req__acts { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+.jn-req__btn { padding: 0.45rem 1rem; border-radius: var(--r-pill); border: 1px solid var(--line); color: var(--muted); font-size: var(--t-sm); }
+.jn-req__btn--go { background: var(--primary); color: var(--on-primary); border-color: transparent; font-weight: 600; }
+.jn-req__priv { color: var(--faint); font-size: var(--t-xs); margin: 0.8rem 0 0; }
+
+/* ---- the foot ---- */
+/* .btn sets its own display, which beats the hidden attribute and left Back
+   on screen at step one with nothing behind it. */
+.jn-foot [hidden] { display: none; }
+
+.jn-foot { display: flex; gap: 0.6rem; margin-top: clamp(2rem, 5vh, 3rem); }
+.jn-foot [data-next] { margin-inline-start: auto; }
+.jn-foot [data-next][disabled] { opacity: 0.45; cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-str__bar i { transition: none; }
+}
+
+/* ---- the account step: Google, then the typed route ---- */
+.jn-label { font-size: var(--t-sm); color: var(--muted); margin: 1.4rem 0 0.5rem; }
+
+.jn-grid2 { display: grid; gap: 0.9rem; grid-template-columns: 1fr; }
+@media (min-width: 40rem) { .jn-grid2 { grid-template-columns: 1fr 1fr; } }
+.jn-cards--3 { grid-template-columns: 1fr; }
+@media (min-width: 46rem) { .jn-cards--3 { grid-template-columns: repeat(3, 1fr); } }
+
+.jn-acct { display: grid; gap: clamp(1.25rem, 4vw, 2.5rem); grid-template-columns: 1fr; }
+@media (min-width: 52rem) { .jn-acct { grid-template-columns: 1.05fr 0.95fr; align-items: start; } }
+.jn-aside { display: grid; gap: 1rem; align-content: start; }
+
+.jn-form { display: grid; gap: 0.9rem; }
+.jn-form .jn-field { margin-bottom: 0; }
+.jn-form .jn-input { max-width: none; font-size: var(--t-base); }
+
+/* Google's button is their mark on our surface, so it keeps their colours in
+   the glyph and nothing else: a white pill here would be a fifth colour. */
+.jn-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--t-base);
+  font-weight: 600;
+  transition: border-color var(--d-fast) var(--e-out), background-color var(--d-fast) var(--e-out);
+}
+@media (hover: hover) { .jn-google:hover { border-color: var(--text); background: color-mix(in srgb, var(--text) 6%, var(--surface)); } }
+.jn-google svg { flex: none; }
+
+/* A rule with the word sitting in the gap, rather than a word floating over a
+   line that runs underneath it. */
+.jn-or {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0.2rem 0;
+  color: var(--faint);
+  font-size: var(--t-xs);
+}
+.jn-or::before, .jn-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+.jn-msg {
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--r);
+  font-size: var(--t-sm);
+  color: var(--text);
+  background: color-mix(in srgb, var(--signal) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--signal) 45%, transparent);
+}
+.jn-msg--ok {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.jn-terms { color: var(--faint); font-size: var(--t-xs); margin: 0.2rem 0 0; line-height: 1.55; }
+
+/* The two questions carried over from the demo form.
+
+   .jn-pills is the same row .jn-group__r draws for the crafts, named for what
+   it is rather than for where it first appeared, because this one holds a
+   house's answer and not a freelancer's. */
+.jn-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.4rem; }
+
+/* Sized to three lines, which is what "a deadline, a pitch next week" takes.
+   Resizes vertically only: a textarea that can be dragged wider than the
+   column it sits in is a layout bug anyone can trigger. */
+.jn-textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+  line-height: 1.5;
+  font-family: inherit;
+}
+
+/* ---- the steps the rewrite added ------------------------------------- */
+
+/* The confirm step's two ways out: send it again, or use another address.
+   Spaced apart rather than run together — they do opposite things. */
+.jn-vrow { display: flex; flex-wrap: wrap; gap: 1.4rem; margin: 0.9rem 0 0.2rem; }
+.jn-link {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font: inherit; font-size: var(--t-sm); color: var(--teal);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.jn-link[disabled] { color: var(--faint); cursor: default; text-decoration: none; }
+@media (hover: hover) { .jn-link:not([disabled]):hover { color: var(--text); } }
+
+/* "name@example.com is confirmed", at the top of About you. A tick that has
+   been earned, so it is stated once and quietly. */
+.jn-ok {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  margin: 0 0 1.4rem; padding: 0.4rem 0.8rem;
+  font-size: var(--t-sm); color: var(--text);
+  background: color-mix(in srgb, var(--teal) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--teal) 34%, transparent);
+  border-radius: var(--r-pill);
+}
+.jn-ok::before { content: "✓"; color: var(--teal); font-weight: 700; }
+
+/* "You came in as crew" — the door they used, said back to them. */
+.jn-door { margin: -0.4rem 0 1.2rem; font-size: var(--t-sm); color: var(--faint); }
+
+.jn-consent { margin-top: 1.6rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }

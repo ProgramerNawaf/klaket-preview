@@ -1,0 +1,927 @@
+/* Marketplace: a filter rail and a grid of people.
+   Built on the app's own tokens, so it follows the theme and reads right to left without a second stylesheet. */
+
+.mk-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start; }
+
+/* ---------------------------------------------------------------- the filter rail
+   The rail used to be about forty pills, every group fully expanded, one choice allowed per group and no
+   indication of what any of them would do. It is now a short stack of collapsible groups whose options are
+   rows carrying their own count, which is the pattern faceted search settled on for a reason: the number is
+   the answer to "is it worth clicking", and a row scans faster than a wrapped pill. */
+.mk-rail {
+  position: sticky; top: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 24px);
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden;
+}
+.mk-rail-scroll { display: flex; flex-direction: column; gap: 4px; padding: 14px; overflow-y: auto; }
+/* the title and the apply bar belong to the phone sheet; on a desktop the rail is simply always there */
+.mk-rail-head, .mk-sheet-foot, .mk-scrim, .mk-filter-btn { display: none; }
+
+.mk-search { display: flex; align-items: center; gap: 8px; padding: 9px 10px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.mk-search svg { width: 15px; height: 15px; color: var(--faint); flex: none; }
+.mk-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; }
+.mk-search input:focus { outline: none; }
+.mk-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* Who: one choice, and the axis everything below hangs off, so it is the one group that stays a visible
+   control rather than folding away. */
+.mk-seg { display: flex; gap: 3px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.mk-seg-b {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px;
+  border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 12px;
+  font-weight: 500; cursor: pointer; transition: background .12s, color .12s;
+}
+.mk-seg-b .num { font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.mk-seg-b:hover { background: var(--raised); color: var(--text); }
+.mk-seg-b.on { background: var(--primary); color: var(--accent-ink, #fff); font-weight: 650; }
+.mk-seg-b.on .num { color: inherit; opacity: .75; }
+.mk-seg-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* everything in force, each removable on its own */
+.mk-active { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-block-end: 10px; }
+.mk-pill {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding-block: 3px; padding-inline: 9px 5px;
+  border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+  font: inherit; font-size: 11.5px; font-weight: 550; cursor: pointer;
+}
+.mk-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-pill svg { width: 12px; height: 12px; flex: none; opacity: .7; }
+.mk-pill:hover { background: var(--accent); color: var(--accent-ink, #fff); }
+.mk-pill:hover svg { opacity: 1; }
+.mk-clear-link { padding: 3px 4px; border: 0; background: none; color: var(--faint); font: inherit; font-size: 11.5px; text-decoration: underline; cursor: pointer; }
+.mk-clear-link:hover { color: var(--text); }
+
+/* a group: closed, it still says what it is doing */
+.mk-g { border-top: 1px solid var(--line-2, var(--line)); }
+.mk-g:first-of-type { border-top: 0; }
+.mk-g > summary {
+  display: flex; align-items: center; gap: 8px; padding: 11px 2px; cursor: pointer; list-style: none;
+  font-size: 12px; user-select: none;
+}
+.mk-g > summary::-webkit-details-marker { display: none; }
+.mk-g > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+.mk-g-t { font-weight: 600; color: var(--text); }
+.mk-g-s { flex: 1; min-width: 0; text-align: end; color: var(--faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-g[open] .mk-g-s { opacity: 0; }         /* the summary repeats what the open list already shows */
+.mk-g-caret { flex: none; width: 7px; height: 7px; border-inline-end: 1.6px solid var(--faint); border-block-end: 1.6px solid var(--faint); transform: rotate(45deg); transition: transform .15s; margin-inline-start: 2px; }
+.mk-g[open] .mk-g-caret { transform: rotate(-135deg); }
+.mk-g-b { display: flex; flex-direction: column; padding: 0 0 10px; }
+
+/* an option row. The count is the point of it. */
+.mk-opt {
+  display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 7px;
+  font-size: 12.5px; color: var(--text); cursor: pointer;
+}
+.mk-opt:hover { background: var(--raised); }
+.mk-opt input { accent-color: var(--accent); flex: none; margin: 0; }
+.mk-opt-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-opt-n { flex: none; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.mk-opt.on { font-weight: 600; }
+/* an option that would leave nobody is kept, dimmed: the zero is the answer, and a list that reorders
+   itself as you click is harder to use than one that does not */
+.mk-opt-0 { color: var(--faint); cursor: default; }
+.mk-opt-0:hover { background: none; }
+
+.mk-more-opts > summary { padding: 5px 6px; font-size: 11.5px; color: var(--accent); cursor: pointer; list-style: none; }
+.mk-more-opts > summary::-webkit-details-marker { display: none; }
+.mk-more-opts > summary:hover { text-decoration: underline; }
+.mk-more-opts[open] > summary { color: var(--faint); }
+
+.mk-find { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.mk-find svg { width: 13px; height: 13px; color: var(--faint); flex: none; }
+.mk-find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 12px; }
+.mk-find input:focus { outline: none; }
+.mk-none { margin: 4px 6px; font-size: 11.5px; color: var(--faint); }
+
+.mk-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mk-chip {
+  padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg);
+  color: var(--muted); font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.mk-chip:hover { border-color: var(--accent); color: var(--text); }
+.mk-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); font-weight: 600; }
+.mk-toggles { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line-2, var(--line)); }
+.mk-check { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 7px; font-size: 12.5px; color: var(--text); cursor: pointer; }
+.mk-check:hover { background: var(--raised); }
+.mk-check input { accent-color: var(--accent); margin: 0; }
+.mk-num { display: flex; align-items: center; gap: 6px; padding: 2px 6px; font-size: 11.5px; color: var(--muted); }
+.mk-num input { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; }
+.mk-num input:focus { outline: none; border-color: var(--accent); }
+.mk-sub { display: grid; gap: 5px; margin-top: 8px; padding: 0 6px; }
+.mk-sub > span { font-size: 10.5px; color: var(--faint); }
+
+/* ---------------------------------------------------------------- the results header */
+.mk-results { min-width: 0; }
+.mk-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.mk-count { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mk-sort { display: inline-flex; align-items: center; gap: 7px; margin-inline-start: auto; font-size: 11.5px; color: var(--faint); }
+/* The caret was two CSS gradient triangles pinned at two background-positions. Right to left the POSITIONS
+   swap but the triangles themselves do not, so the arrow reassembled itself backwards: Arabic got a caret
+   pointing up. A chevron is symmetric left to right, so drawn as one icon there is nothing a mirror can get
+   wrong — and taken from ui.icon() it inherits currentColor, so both themes come free.
+   Pill radius, not 9px: it stands between the Filters and Saved pills and was the only rectangle there. */
+.mk-sort-w { position: relative; display: inline-flex; align-items: center; }
+.mk-sort-w > svg {
+  position: absolute; inset-inline-end: 10px; inline-size: 13px; block-size: 13px;
+  pointer-events: none; color: var(--faint);
+}
+.mk-sort select {
+  appearance: none; -webkit-appearance: none;
+  padding-block: 6px; padding-inline: 12px 30px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
+}
+.mk-sort select:hover { border-color: var(--accent); }
+.mk-sort select:hover + svg { color: var(--text); }
+.mk-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* §85: the saved set, surfaced as a toggle over the grid rather than a second screen — toggle_shortlist
+   and my_shortlist already did the work, this is the first thing on the page that reads it back. */
+.mk-saved-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--surface); color: var(--muted); font: inherit; font-size: 12px;
+  font-weight: 550; cursor: pointer;
+}
+.mk-saved-btn svg { width: 14px; height: 14px; }
+.mk-saved-btn:hover { border-color: var(--accent); color: var(--text); }
+/* --accent's dark value is deliberately weakened for use as TEXT, so filling with it gives 2.34:1 — the same
+   defect issue 41 fixed on .mk-seg-b.on, reintroduced here when the Saved toggle was added for issue 85.
+   Fill with --primary and match the sibling above. */
+.mk-saved-btn.on { background: var(--primary); border-color: var(--primary); color: var(--accent-ink, #fff); }
+.mk-saved-btn .mk-badge {
+  display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink, #fff); font-size: 10px; font-weight: 700;
+}
+.mk-saved-btn.on .mk-badge { background: rgb(255 255 255 / .3); color: inherit; }
+
+.mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 14px; }
+
+.mk-card {
+  display: flex; flex-direction: column; overflow: hidden; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  transition: transform .14s ease, border-color .14s ease, box-shadow .14s ease;
+}
+.mk-card:hover, .mk-card:focus-visible { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 24px rgb(0 0 0 / .18); outline: none; }
+
+/* The card's frame is a portrait, because the card is about a person. 4:5 is the headshot ratio every
+   casting department already works in; 16:10 was the ratio of the showreel that used to sit here. */
+.mk-shot { position: relative; aspect-ratio: 4 / 5; background: var(--fill-1, var(--bg)); display: grid; place-items: center; overflow: hidden; }
+.mk-hero-img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; display: block; }
+/* Standing in for a face, so it fills the same frame rather than hiding in a corner. The hue comes from
+   the name, which makes a grid of initials scannable: the same person is the same colour every time. */
+.mk-hero-mono {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  font-size: clamp(28px, 22cqw, 52px); font-weight: 600; letter-spacing: .02em;
+  color: hsl(var(--h, 0) 42% 88%);
+  background: linear-gradient(160deg, hsl(var(--h, 0) 26% 26%), hsl(var(--h, 0) 30% 17%));
+}
+.mk-shot.is-mono { container-type: inline-size; }
+.mk-play { position: absolute; inset-block-end: 7px; inset-inline-end: 7px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgb(0 0 0 / .62); }
+.mk-play svg { width: 12px; height: 12px; color: #fff; }
+
+.mk-body { display: grid; gap: 3px; padding: 11px 12px 13px; }
+.mk-name { margin: 0; min-width: 0; font-size: 13.5px; font-weight: 650; color: var(--text); display: flex; align-items: center; gap: 5px; }
+/* in a two-column phone grid a long name is wider than its card. The name gives way, the verified tick
+   does not — a half-drawn tick reads as a rendering fault rather than as a badge. */
+.mk-name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-tick { flex: none; }
+.mk-tick svg { width: 13px; height: 13px; color: var(--accent); }
+.mk-role { margin: 0; font-size: 12px; color: var(--accent); font-weight: 500; }
+.mk-meta { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.mk-meta svg { width: 12px; height: 12px; }
+.mk-dim { color: var(--faint); }
+
+.mk-rate-row { margin: 5px 0 0; display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text); }
+.mk-stars { color: var(--accent); letter-spacing: 1px; font-size: 11px; }
+/* Under three ratings there is no number to show, so the card says so rather than implying a score */
+.mk-new { font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
+.mk-credits { margin: 3px 0 0; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.mk-credits svg { width: 11px; height: 11px; color: var(--accent); }
+.mk-money { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.mk-rate-ask { margin: 4px 0 0; font-size: 12px; font-weight: 400; }
+
+.mk-more { display: grid; place-items: center; margin-top: 18px; }
+
+/* On a phone the rail stops being a column and becomes a sheet over the results, which is what it is for:
+   nobody scrolls past four hundred pixels of filters to reach the people. The results keep a sticky bar
+   carrying the filter count, and the sheet closes on "Show N results" — so the number you are deciding
+   against is on the button you press. */
+@media (max-width: 900px) {
+  .mk-layout { grid-template-columns: minmax(0, 1fr); }
+  .mk-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 11px; }
+
+  .mk-rail {
+    position: fixed; inset: auto 0 0 0; z-index: 60; max-height: 86vh; border-radius: 16px 16px 0 0;
+    border-inline: 0; border-block-end: 0; transform: translateY(101%); transition: transform .22s ease;
+    box-shadow: 0 -10px 40px rgb(0 0 0 / .3);
+  }
+  .mk-rail.is-open { transform: none; }
+  .mk-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 10px; border-block-end: 1px solid var(--line); }
+  .mk-rail-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+  .mk-sheet-x { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: var(--raised); color: var(--text); cursor: pointer; }
+  .mk-sheet-x svg { width: 16px; height: 16px; }
+  .mk-rail-scroll { flex: 1; min-height: 0; }
+  .mk-sheet-foot { display: flex; align-items: center; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line); background: var(--surface); }
+  .mk-sheet-foot .grow { flex: 1; }
+
+  .mk-scrim { display: block; position: fixed; inset: 0; z-index: 59; border: 0; padding: 0; background: rgb(0 0 0 / .45); opacity: 0; pointer-events: none; transition: opacity .22s; }
+  .mk-rail.is-open ~ .mk-scrim { opacity: 1; pointer-events: auto; }
+
+  .mk-filter-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px;
+    font-weight: 550; cursor: pointer;
+  }
+  .mk-filter-btn svg { width: 15px; height: 15px; }
+  .mk-badge { display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 10.5px; font-weight: 700; }
+  .mk-top { position: sticky; top: 0; z-index: 5; padding: 8px 0; background: var(--bg); }
+}
+@media (prefers-reduced-motion: reduce) { .mk-rail, .mk-scrim, .mk-g-caret { transition: none; } }
+
+/* ---------------------------------------------------------------- the profile page (#t.<handle>) */
+/* The page stopped at 1040px while the app's content area is far wider, so on a
+   laptop the profile sat in a narrow column with empty space either side and
+   the credits wrapped for no reason. */
+.tp-page { max-width: 1320px; }
+.tp-back { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 14px; font-size: 12px; color: var(--muted); text-decoration: none; }
+.tp-back:hover { color: var(--accent); }
+.tp-back svg { width: 13px; height: 13px; }
+
+.tp-head { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 18px; align-items: start; }
+.tp-photo { width: 96px; height: 96px; border-radius: 16px; overflow: hidden; background: var(--fill-1, var(--surface)); display: grid; place-items: center; border: 1px solid var(--line); }
+.tp-photo img { width: 100%; height: 100%; object-fit: cover; }
+.tp-initial { font-size: 34px; font-weight: 600; color: var(--faint); }
+.tp-name { margin: 0; font-size: 26px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.tp-tick svg { width: 18px; height: 18px; color: var(--accent); }
+.tp-primary { margin: 2px 0 0; font-size: 14px; color: var(--accent); font-weight: 600; }
+.tp-meta { margin: 6px 0 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.tp-meta svg { width: 13px; height: 13px; }
+.tp-dim { color: var(--faint); }
+.tp-roles { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.tp-role-chip { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 11.5px; color: var(--muted); }
+.tp-role-chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.tp-act { display: grid; gap: 7px; justify-items: end; }
+.tp-money { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tp-contact-note { margin: 0; display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--faint); max-width: 210px; text-align: end; }
+.tp-contact-note svg { width: 11px; height: 11px; flex: none; }
+
+/* §89: bio used to sit directly under the header as a bare, unheaded paragraph — now it is the body of its
+   own "About" panel, so the margin that used to separate it from the header is gone; the panel and its h2
+   already supply that spacing, the same as every other section on the page. */
+.tp-bio { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); max-width: 68ch; }
+/* languages, as chips rather than comma-separated text buried in the one-line meta string — same shape as
+   .tp-role-chip above, so a profile with two chip rows reads as one idiom, not two */
+.tp-langs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.tp-lang-chip { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 11.5px; color: var(--muted); }
+.tp-cols { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; margin-top: 22px; align-items: start; }
+/* Every card on the public profile carries its own padding, because .panel has
+   none — it is a surface, and each screen decides how much room its contents
+   need. This one never decided, so eight cards rendered with their headings
+   sitting on the border: "ABOUT" against the left edge, the availability legend
+   clipped at the right.
+
+   The same 16/18 the signed-in profile uses (.tm-main > .tm-sec > .panel), so
+   a producer looking at someone's public page and their own sees one product.
+
+   That the padding was always intended is written into .tp-frame below: it
+   carries its own 10px radius inside a panel with a larger one, which is only a
+   sensible shape when something insets it. */
+.tp-main > .panel,
+.tp-side > .panel { padding: 16px 18px; }
+.tp-main, .tp-side { display: grid; gap: 16px; }
+.tp-h2 { margin: 0 0 10px; display: flex; align-items: center; gap: 5px; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+.tp-note, .tp-new-note { margin: 0; font-size: 12px; color: var(--faint); }
+/* An info affordance, not a button that does anything — its title is the one-line legend. */
+.tp-legend-ic { display: inline-flex; padding: 0; border: 0; background: none; color: var(--faint); cursor: help; text-transform: none; letter-spacing: normal; }
+.tp-legend-ic svg { width: 13px; height: 13px; }
+
+.tp-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
+.tp-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+.tp-rate-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.tp-rate-list li { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.tp-rate-role { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-stars { color: var(--accent); letter-spacing: 1px; font-size: 11px; }
+
+.tp-year { margin-bottom: 16px; }
+.tp-year h3 { margin: 0 0 7px; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; font-weight: 600; }
+.tp-year ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.tp-credit { display: flex; align-items: flex-start; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.tp-credit-sub { margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+/* §88: the global `a { color: inherit }` reset would otherwise make a linked credit indistinguishable from
+   the plain-text ones beside it — the opposite of what linking it was for */
+.tp-credit a { color: var(--accent); }
+.tp-credit a:hover { text-decoration: underline; }
+.tp-verified { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--accent); white-space: nowrap; }
+.tp-verified svg { width: 12px; height: 12px; }
+.tp-selfreported { font-size: 10.5px; color: var(--faint); white-space: nowrap; }
+
+.tp-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 12.5px; }
+.tp-dl dt { color: var(--faint); }
+.tp-dl dd { margin: 0; color: var(--text); }
+
+/* §77: "worked together" — a short list of people this talent shares a credited production with, each
+   link going to an ordinary (and therefore safe) profile page */
+.tp-cowork-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tp-cowork-list a { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 9px; color: var(--text); text-decoration: none; font-size: 12.5px; }
+.tp-cowork-list a:hover { background: var(--raised); }
+.tp-cowork-ph { flex: none; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: var(--fill-1, var(--surface)); display: grid; place-items: center; border: 1px solid var(--line); }
+.tp-cowork-ph img { width: 100%; height: 100%; object-fit: cover; }
+.tp-initial-sm { font-size: 12px; font-weight: 600; color: var(--faint); }
+.tp-cowork-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 860px) {
+  .tp-head { grid-template-columns: 72px minmax(0, 1fr); }
+  .tp-act { grid-column: 1 / -1; justify-items: start; }
+  .tp-contact-note { text-align: start; }
+  .tp-cols { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------------- rate your crew */
+.rc-list { display: grid; gap: 10px; }
+.rc-row { display: grid; gap: 9px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.rc-row.is-done { opacity: .72; }
+.rc-who { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+.rc-who b { font-size: 13.5px; }
+.rc-role { font-size: 11.5px; color: var(--accent); }
+.rc-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rc-done { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.rc-done svg { width: 14px; height: 14px; color: var(--accent); }
+
+.rc-stars { display: inline-flex; gap: 2px; }
+.rc-star {
+  border: 0; background: none; cursor: pointer; padding: 0 1px; line-height: 1;
+  font-size: 20px; color: var(--line); transition: color .1s;
+}
+.rc-star:hover, .rc-star.on { color: var(--accent); }
+.rc-star:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+.rc-detail { display: grid; gap: 9px; padding-top: 9px; border-top: 1px solid var(--line); }
+.rc-crit { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--muted); }
+.rc-yn { display: inline-flex; gap: 5px; }
+.rc-chip { padding: 3px 11px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 11.5px; cursor: pointer; }
+.rc-chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.rc-note { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.rc-note textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; }
+
+.rc-waiting { margin-top: 14px; }
+.rc-h2 { margin: 0 0 7px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+.rc-note-line { margin: 0 0 10px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
+.rc-note-line svg { width: 13px; height: 13px; }
+.rc-wait-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rc-wait-list li { display: flex; align-items: baseline; gap: 9px; font-size: 12.5px; }
+
+/* ---------------------------------------------------------------- the public shell
+   What a visitor with no Klaket account sees around a profile or the marketplace: the wordmark, a way in,
+   and the page. Deliberately not the app's rail — there is no production to put in it. */
+.pub-shell { min-height: 100vh; background: var(--bg); }
+.pub-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 22px; border-bottom: 1px solid var(--line); background: var(--surface);
+  position: sticky; top: 0; z-index: 20;
+}
+.pub-logo { display: inline-flex; align-items: center; text-decoration: none; }
+.pub-shell #view { padding: 24px 22px 60px; max-width: 1380px; margin-inline: auto; }
+.pub-shell .page { padding: 0; }
+@media (max-width: 700px) { .pub-top { padding: 11px 14px; } .pub-shell #view { padding: 16px 14px 44px; } }
+
+/* ---------------------------------------------------------------- the talent's own side (#me) */
+/* The profile stopped at 980px while the window kept going, so a page that is
+   mostly form had its fields squeezed into two-thirds of the screen. */
+.tm-page { max-width: 1240px; }
+
+/* .panel carries a border and no padding — every other screen gives its own
+   inset through a .panel-head or a padded child, and this one did not, so the
+   headings and fields sat directly on the border. One inset for every section,
+   and sections breathe apart rather than stacking flush. */
+.tm-main > .tm-sec > .panel { padding: 16px 18px; }
+/* .empty is 40px of padding, which is right where it IS the screen — "No
+   productions yet" on an otherwise blank page wants that air, and 26 views rely
+   on it. Here it is one section among eight on a long scroll, so the same
+   padding reads as a hole rather than as breathing room. Scoped rather than
+   retuned globally: the component is not wrong, this context is different. */
+.tm-main .empty { padding-block: 22px; gap: 7px; }
+.tm-main .empty svg.lucide { inline-size: 22px; block-size: 22px; }
+.tm-main .tm-sec-head { margin-block-end: 10px; }
+.tm-main .tm-h2 + .tm-hint, .tm-main .tm-sec-head + .tm-hint { margin-block-start: 0; }
+/* The fieldsets are plain blocks now; give them the separation the border used
+   to imply, so Rate and Contact do not run into the field above them. */
+.tm-page fieldset + fieldset,
+.tm-page .tm-bio + fieldset { margin-block-start: 6px; padding-block-start: 14px; border-block-start: 1px solid var(--line); }
+
+/* One page: the section list, the sections, and the card a producer sees. The
+   card is sticky because it is a reference, not a step — you want it in view
+   while you edit the thing it reflects. */
+.tm-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.tm-main { display: grid; gap: 14px; min-width: 0; }
+.tm-sec { min-width: 0; }
+.tm-nav, .tm-aside { position: sticky; top: 14px; }
+.tm-nav-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 1px; }
+.tm-nav-item {
+  display: flex; align-items: center; gap: 9px; inline-size: 100%;
+  padding-block: 7px; padding-inline: 9px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--text-2);
+  font: inherit; font-size: 13px; text-align: start; cursor: pointer;
+}
+.tm-nav-item:hover { background: var(--fill-2); color: var(--text); }
+.tm-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tm-nav-item .lucide { inline-size: 15px; block-size: 15px; flex: none; opacity: .75; }
+.tm-nav-label { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Hollow until done, filled when it is. A section with nothing to complete gets
+   no dot at all, so an optional one never reads as unfinished. */
+.tm-dot { inline-size: 7px; block-size: 7px; border-radius: 50%; border: 1.5px solid var(--line-2); flex: none; }
+.tm-dot.on { background: var(--ok); border-color: var(--ok); }
+
+.tm-found { padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--fill-1); font-size: 12.5px; }
+.tm-found > b { margin-inline-end: 6px; }
+.tm-found-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.tm-found-item {
+  border: 0; background: none; padding: 2px 0; color: var(--link);
+  font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; text-decoration: underline;
+}
+.tm-found-item:hover { color: var(--text); }
+.tm-found.tm-done { color: var(--muted); }
+
+.tm-aside-inner { display: grid; gap: 10px; }
+.tm-link { display: flex; gap: 6px; }
+.tm-link input {
+  flex: 1 1 auto; min-inline-size: 0; font-size: 11.5px;
+  /* Not editable, but not disabled either: it is there to be read and copied. */
+  background: var(--fill-1); color: var(--muted);
+}
+.tm-aside-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 11.5px; color: var(--faint); }
+.tm-aside-note .lucide { inline-size: 13px; block-size: 13px; flex: none; margin-block-start: 1px; }
+
+.tm-head-acts { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tm-vis-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding-block: 5px; padding-inline: 11px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.tm-vis-pill:hover { border-color: var(--accent); }
+.tm-vis-pill .lucide { inline-size: 14px; block-size: 14px; }
+.tm-vis-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pop-item small { display: block; color: var(--faint); font-size: 11px; }
+
+/* Fields. In dark these were borderless grey boxes that read as disabled — the
+   one thing an editable field must never look like. A visible line in both
+   themes, and the focus ring teal rather than the browser's default. */
+.tm-page input[type="text"], .tm-page input[type="number"], .tm-page input[type="email"],
+.tm-page input[type="tel"], .tm-page input[type="url"], .tm-page input[type="search"],
+.tm-page select, .tm-page textarea {
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  color: var(--text);
+}
+.tm-page input:focus-visible, .tm-page select:focus-visible, .tm-page textarea:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent);
+}
+/* The fieldset frames made each block look like a different kind of thing; the
+   sections are all the same kind of thing now. */
+.tm-page fieldset { border: 0; padding: 0; margin: 0; }
+.tm-page legend { padding: 0; font-weight: 600; }
+
+/* Phone: the list becomes a row of chips above the form, and the card collapses
+   to a strip — a 320px sticky column on a 390px screen is the whole screen. */
+@media (max-width: 1100px) {
+  .tm-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+  .tm-nav { grid-column: 1 / -1; position: static; }
+  .tm-nav-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; gap: 4px; padding-block-end: 2px; }
+  .tm-nav-item { border: 1px solid var(--line); border-radius: 999px; }
+  .tm-found { display: none; }
+}
+@media (max-width: 760px) {
+  .tm-layout { grid-template-columns: minmax(0, 1fr); }
+  .tm-aside { position: static; }
+  .tm-aside-inner { grid-template-columns: minmax(0, 1fr); }
+}
+.tm-form { gap: 14px; }
+/* A heading, not an eyebrow. Uppercase and --faint made these read as small
+   labels attached to whatever sat above them, and at the top of a bordered panel
+   with no padding they looked like they had fallen onto the border. Sentence
+   case, full text colour, and room beneath. */
+.tm-h2 { margin: 0 0 2px; font-size: 14px; letter-spacing: normal; text-transform: none; color: var(--text); font-weight: 600; }
+.tm-h2-sep { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.tm-h3 { margin: 18px 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.tm-hint { font-size: 11.5px; color: var(--faint); display: inline-flex; align-items: center; gap: 5px; }
+.tm-hint svg { width: 12px; height: 12px; flex: none; }
+.tm-dim { color: var(--faint); }
+.tm-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+
+.tm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-chip { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.tm-chip:hover { border-color: var(--accent); color: var(--text); }
+.tm-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); font-weight: 600; }
+.tm-sel { padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; }
+.tm-check, .tm-radio { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.tm-check input, .tm-radio input { accent-color: var(--accent); margin-top: 2px; }
+.tm-radio span { display: grid; gap: 1px; }
+.tm-radio small { color: var(--faint); font-size: 11.5px; }
+
+/* A handle is a URL, so the whole control reads left-to-right in both
+   languages. In Arabic it did not: "klaket.ai/t/" ends in a slash, the slash is
+   a neutral character, and the bidi algorithm moved it to the visual left — so
+   the field announced the address as "/klaket.ai/t". Isolating it is the same
+   fix already used for the shot-list meta. The padding is logical too, or the
+   gap between the prefix and the input lands on the wrong side in RTL. */
+.tm-handle { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); overflow: hidden; direction: ltr; unicode-bidi: isolate; }
+.tm-handle-pre { padding: 7px 2px 7px 10px; color: var(--faint); font-size: 12.5px; white-space: nowrap; }
+.tm-handle input { text-align: left; }
+.tm-handle input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 12.5px; padding: 7px 10px 7px 2px; }
+.tm-handle input:focus { outline: none; }
+.tm-handle:focus-within { border-color: var(--accent); }
+.tm-roles { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-consent { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12px; color: var(--muted); }
+.tm-consent svg { width: 13px; height: 13px; color: var(--accent); }
+
+.tm-strength { display: grid; gap: 7px; }
+.tm-str-top { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; font-size: 12.5px; }
+.tm-bar { height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.tm-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s ease; }
+
+.tm-roles-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tm-role-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); }
+.tm-role-chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.tm-x, .tm-star { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 1px; }
+.tm-x:hover { color: var(--danger, #f2483a); }
+.tm-star:hover { color: var(--accent); }
+
+.tm-cast, .tm-rate, .tm-vis, .tm-contact { border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; display: grid; gap: 10px; }
+/* These used to straddle a fieldset border, which is what the 6px was for. The
+   border is gone, so the inset only pushed the heading out of line with the
+   fields underneath it — visible as soon as you looked down the left edge. Same
+   treatment as .tm-h2 now, because they are the same kind of thing. */
+.tm-cast legend, .tm-rate legend, .tm-contact legend {
+  padding: 0; margin-block-end: 2px;
+  font-size: 14px; letter-spacing: normal; text-transform: none; color: var(--text); font-weight: 600;
+}
+.tm-saved { font-size: 12px; color: var(--accent); }
+
+.tm-credits, .tm-media, .tm-rates, .tm-reviews { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.tm-credit, .tm-media li, .tm-rates li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.tm-verified { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--accent); white-space: nowrap; }
+.tm-verified svg { width: 12px; height: 12px; }
+.tm-self { font-size: 10.5px; color: var(--faint); white-space: nowrap; }
+.tm-pin { font-size: 10.5px; color: var(--accent); white-space: nowrap; }
+.tm-stars { color: var(--accent); letter-spacing: 1px; font-size: 11px; }
+.tm-reviews li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 4px; }
+.tm-reviews p { margin: 0; font-size: 12.5px; color: var(--muted); }
+.tm-new-note { margin: 10px 0 0; font-size: 12.5px; color: var(--faint); }
+
+/* ---- booking requests: the screen where the loop closes ---- */
+.tm-books { display: grid; gap: 11px; margin-top: 10px; }
+.tm-book { border: 1px solid var(--line); border-radius: 13px; padding: 13px 15px; display: grid; gap: 9px; }
+.tm-book.is-open { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
+.tm-book-top { display: flex; align-items: baseline; gap: 9px; }
+.tm-book-top b { font-size: 13.5px; }
+.tm-status { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--faint); white-space: nowrap; }
+.tm-status.tm-sent { border-color: var(--accent); color: var(--accent); }
+.tm-status.tm-accepted { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.tm-book-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 12.5px; }
+.tm-book-facts dt { color: var(--faint); }
+.tm-book-facts dd { margin: 0; }
+.tm-book-msg { margin: 0; padding: 9px 11px; border-radius: 9px; background: var(--fill-1, var(--bg)); font-size: 12.5px; color: var(--muted); }
+.tm-book-act { align-items: center; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid var(--line); }
+
+@media (max-width: 700px) {
+  .tm-book-facts { grid-template-columns: 1fr; }
+  .tm-book-facts dt { margin-top: 5px; }
+  .tm-sec-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+/* reviews and the contact that opens only after an accepted booking */
+.tp-reviews { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tp-reviews li { padding: 11px 13px; border: 1px solid var(--line); border-radius: 11px; display: grid; gap: 5px; }
+.tp-rev-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; }
+.tp-again { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 10.5px; }
+.tp-again svg { width: 11px; height: 11px; }
+.tp-reviews p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.tp-contact { display: grid; gap: 5px; justify-items: end; margin-top: 4px; }
+.tp-contact a { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--accent); text-decoration: none; }
+.tp-contact svg { width: 13px; height: 13px; }
+
+/* save for later: a producer who finds the right gaffer weeks early needs somewhere to put them */
+.mk-save {
+  position: absolute; inset-block-start: 7px; inset-inline-end: 7px;
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+  border: 0; background: rgb(0 0 0 / .55); color: #fff; cursor: pointer; opacity: 0; transition: opacity .12s, background .12s;
+}
+.mk-card:hover .mk-save, .mk-card:focus-within .mk-save, .mk-save.on { opacity: 1; }
+.mk-save:hover { background: rgb(0 0 0 / .78); }
+.mk-save.on { background: var(--accent); }
+.mk-save svg { width: 14px; height: 14px; }
+
+/* ---------------------------------------------------------------- faces
+   A photo where there is one, and the same two-letter monogram the rest of Klaket uses where there is not.
+   The hue comes from the name, so a person keeps the same colour everywhere they appear. */
+.tm-photo-row { display: flex; gap: 16px; align-items: flex-start; }
+.tm-photo { width: 92px; height: 92px; border-radius: 16px; overflow: hidden; flex: none;
+  border: 1px solid var(--line); background: var(--fill-1, var(--surface)); display: grid; place-items: center; }
+.tm-photo img { width: 100%; height: 100%; object-fit: cover; }
+.tm-mono, .tp-initial {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  background: hsl(var(--h, 170) 38% 32%); color: #fff; font-weight: 600; letter-spacing: .02em;
+  font-family: var(--font-display, inherit);
+}
+.tm-mono { font-size: 30px; }
+  /* :not(.tp-initial-sm) because this rule lands after the small variant and was
+     overriding it — a 32px letter inside a 28px circle, which is why the
+     initials in "Worked together" were clipped on every side. */
+  .tp-initial:not(.tp-initial-sm) { font-size: 32px; }
+
+.mk-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mk-who .mk-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 700px) { .tm-photo-row { flex-direction: column; } }
+
+/* ---------------------------------------------------------------- the breakdown, availability, the reply
+   Three things the profile collected and never showed. The breakdown uses bars rather than more stars
+   because the point is the comparison between the rows, not any one row's absolute score — four rows of
+   five stars all look alike, four bars do not. */
+.tp-crit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.tp-crit-list li { display: flex; align-items: center; gap: 9px; font-size: 12.5px; }
+.tp-crit-l { flex: 0 0 96px; color: var(--muted); }
+.tp-crit-bar { flex: 1; min-width: 0; height: 5px; border-radius: 3px; background: var(--line-2, var(--line)); overflow: hidden; }
+.tp-crit-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.tp-crit-list b { flex: none; min-width: 24px; text-align: end; font-variant-numeric: tabular-nums; font-size: 12px; }
+.tp-crit-again { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 11px 0 0; padding-block-start: 9px; border-block-start: 1px solid var(--line-2, var(--line)); font-size: 12.5px; }
+.tp-crit-again svg { width: 14px; height: 14px; color: var(--accent); flex: none; }
+
+/* §90: a small month calendar — booked, on hold or free at a glance, in place of a sentence or a list of
+   ranges a producer had to do the date arithmetic against themselves. No `dir` of its own: the grid's
+   seven columns are laid out in Sunday-first markup order and flip with the page's own direction, the
+   same way the rest of the panel already does, rather than fighting it. */
+.tp-cal-month { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--text); text-align: center; }
+.tp-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.tp-cal-wd { margin-bottom: 4px; }
+.tp-cal-wd span { text-align: center; font-size: 10px; color: var(--faint); font-weight: 600; }
+.tp-cal-pad { visibility: hidden; }
+.tp-cal-day {
+  display: grid; place-items: center; aspect-ratio: 1; border-radius: 7px;
+  font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); background: var(--bg);
+}
+.tp-cal-day.is-today { box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 700; color: var(--text); }
+/* booked is the strongest signal and the one a producer is looking for, so it is the one with colour */
+.tp-cal-day.is-booked { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); font-weight: 600; }
+.tp-cal-day.is-hold { background: color-mix(in srgb, var(--warn, #C98A2E) 22%, transparent); color: var(--warn, #C98A2E); font-weight: 600; }
+.tp-cal-day.is-busy { background: color-mix(in srgb, var(--faint) 22%, transparent); color: var(--muted); font-weight: 600; }
+.tp-cal-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 10.5px; color: var(--faint); }
+.tp-cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.tp-cal-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.tp-cal-dot.is-booked { background: var(--danger); }
+.tp-cal-dot.is-hold { background: var(--warn, #C98A2E); }
+.tp-cal-dot.is-busy { background: var(--faint); }
+.tp-cal-dot.is-free { background: var(--line-2, var(--line)); }
+
+/* blocks the calendar's one month could not show — same rows the panel always used, now an overflow,
+   not the only way to see the data */
+.tp-avail-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.tp-avail-list li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.tp-avail-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.tp-avail-list .is-booked .tp-avail-dot { background: var(--danger); }
+.tp-avail-list .is-hold .tp-avail-dot { background: var(--warn, #C98A2E); }
+.tp-avail-note { margin: 10px 0 0; font-size: 11px; color: var(--faint); line-height: 1.5; }
+
+.tp-reply { margin: 7px 0 0; padding-inline-start: 11px; border-inline-start: 2px solid var(--line-2, var(--line)); }
+.tp-reply-who { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--faint); font-weight: 600; }
+.tp-reply-who svg { width: 12px; height: 12px; }
+.tp-reply p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+.tp-reply-btn { margin-top: 7px; }
+.tp-reply-form { display: grid; gap: 7px; margin-top: 8px; }
+.tp-reply-form textarea { width: 100%; font: inherit; font-size: 12.5px; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 9px; resize: vertical; }
+.tp-reply-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+
+/* the talent's own calendar: blocks they add, plus the ones Klaket adds when they accept a booking */
+.tm-dates-add { align-items: flex-end; margin-block-end: 14px; }
+.tm-dates { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tm-date { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 12.5px; }
+.tm-date-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.tm-date.is-booked .tm-date-dot { background: var(--danger); }
+.tm-date.is-hold .tm-date-dot { background: var(--warn); }
+/* a booked row is a fact, not a setting: it reads as fixed rather than as something with a control on it */
+.tm-date.is-booked { background: var(--raised); }
+
+/* free-on-these-dates: the filter that decides a booking */
+.mk-dates { display: flex; gap: 8px; padding: 2px 6px 4px; }
+.mk-dates label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mk-dates input { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; }
+.mk-dates input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+
+/* Review row 94 — the clash step on an incoming booking request.
+   Amber, not red: this is a warning about a real choice, not an error. The 'booked' rows are visually
+   inert on purpose — nothing about them should look like it can be clicked away. */
+.tm-clash {
+  margin-block-start: 10px; padding: 12px;
+  border: 1px solid var(--warn-line, #B4823C);
+  border-radius: 10px;
+  background: var(--warn-soft, rgba(180, 130, 60, .10));
+  display: grid; gap: 10px;
+}
+.tm-clash-head { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; }
+.tm-clash-head svg { width: 15px; height: 15px; flex: none; color: var(--warn, #B4823C); }
+.tm-clash-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 12.5px; }
+.tm-clash-held { padding-inline-start: 22px; }
+.tm-clash-pick { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.tm-clash-pick input { margin-block-start: 2px; flex: none; }
+.tm-clash-warn { margin: 0; font-size: 12px; color: var(--text-2); }
+
+/* Producer side: the same clash, seen before the request is ever sent. */
+.bk-clash {
+  margin: 8px 0 0; padding: 9px 11px; border-radius: 9px;
+  border: 1px solid var(--warn-line, #B4823C);
+  background: var(--warn-soft, rgba(180, 130, 60, .10));
+  font-size: 12.5px; display: flex; align-items: flex-start; gap: 7px;
+}
+.bk-clash svg { width: 14px; height: 14px; flex: none; color: var(--warn, #B4823C); margin-block-start: 1px; }
+
+/* Sample profiles. 20261128170000 generated them to fill an empty marketplace and
+   required that they be labelled wherever they appear; nothing drew the label
+   because neither read path returned origin until the city migration added it.
+   Quiet rather than alarming — the profile is not a problem, it just is not a
+   person you can hire. */
+.mk-sample, .tp-sample { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px;
+  color: var(--muted); background: var(--fill-2); border: 1px solid var(--line);
+  border-radius: 999px; padding: 3px 9px; }
+.mk-sample { margin: 0 0 6px; }
+.mk-sample .lucide, .tp-sample .lucide { inline-size: 13px; block-size: 13px; }
+.tp-sample { font-size: 13px; padding: 7px 12px; }
+
+/* The Other box only appears once Other is the answer. */
+.tm-othercity { margin-block-start: 6px; }
+.tm-othercity[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- the join form
+   The panel had no inner padding, so every label sat against its own edge. */
+.tm-join { padding: 18px 20px 20px; }
+
+/* The right half was empty while somebody filled in the left. It now holds the
+   card being made. One column below 1000px, because a preview that pushes the
+   form off a laptop screen is worse than no preview. */
+.tm-join-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .tm-join-wrap { grid-template-columns: minmax(0, 1fr); } }
+
+.tm-preview { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.tm-pv-cap { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.tm-pv-card { pointer-events: none; }
+.tm-pv-note { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); margin: 0; }
+.tm-pv-note .lucide { inline-size: 13px; block-size: 13px; }
+@media (max-width: 1000px) { .tm-preview { position: static; } }
+
+/* The link check, answered while they type rather than after they submit. */
+.tm-hint.is-free  { color: var(--accent); }
+.tm-hint.is-taken { color: var(--danger); }
+
+/* ---------------------------------------------------------------- the card, reshaped
+   The shot was 4:5 and, with no photo, a single letter blown up to fill it. That
+   is the most valuable space on the card spent saying nothing. It is 16:9 now and
+   shows the reel's own poster frame when there is one — work, not a monogram —
+   and the face moved to a small avatar beside the name, which is the size a face
+   is actually useful at in a grid. */
+.mk-shot { aspect-ratio: 16 / 9; }
+.mk-hero-img { object-position: center; }
+.mk-hero-blank { display: block; inline-size: 100%; block-size: 100%;
+  background: linear-gradient(140deg, hsl(var(--h) 24% 22%), hsl(var(--h) 20% 15%)); }
+
+.mk-who { display: flex; align-items: center; gap: 8px; }
+.mk-av { flex: 0 0 auto; inline-size: 28px; block-size: 28px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center; font-size: 11px; font-weight: 600; letter-spacing: .02em;
+  color: hsl(var(--h) 30% 88%); background: hsl(var(--h) 26% 28%); }
+.mk-av img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+
+/* The crafts with somebody behind them, above the results. The rail still holds
+   the full taxonomy; this is the short answer to the question most producers
+   actually arrive with. Scrolls sideways in its own box rather than wrapping to
+   three rows and pushing the grid down the page. */
+.mk-rolechips { display: flex; gap: 6px; overflow-x: auto; padding-block-end: 2px; margin-block-end: 10px; }
+.mk-rolechips .chip { flex: 0 0 auto; }
+
+/* ---------------------------------------------------------------- a freelancer's Home */
+.th-page { max-width: 1100px; }
+.th-dim { color: var(--muted); }
+
+/* The pass. One card that always says something, with its colour carrying the
+   state so you can read it before you read it. */
+.th-pass { border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-block-end: 14px; }
+.th-pass.is-booked { background: var(--accent-soft); border-color: var(--accent); }
+.th-pass.is-asking { background: var(--highlight-soft); border-color: var(--highlight); }
+.th-pass.is-empty  { background: var(--surface); }
+.th-pass-k { margin: 0 0 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.th-pass-t { margin: 0 0 6px; font-size: 24px; line-height: 1.2; }
+.th-pass-when { margin: 0 0 8px; font-size: 14px; }
+.th-call { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 14px; }
+.th-call .lucide { inline-size: 16px; block-size: 16px; }
+
+.th-cols { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 14px; align-items: start; }
+@media (max-width: 960px) { .th-cols { grid-template-columns: minmax(0, 1fr); } }
+.th-main, .th-side { display: flex; flex-direction: column; gap: 14px; }
+.th-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-block-end: 10px; }
+.th-h h2 { margin: 0; font-size: 14px; }
+
+/* Two weeks of days. A free day is a button; a booked one is not, because
+   accept_booking wrote it and the delete policy will not let it be cleared. */
+.th-strip, .th-up, .th-checklist { padding: 14px 16px; }
+.th-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
+.th-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0;
+  border: 1px solid var(--line); border-radius: 9px; background: transparent; color: inherit;
+  font: inherit; cursor: pointer; }
+.th-day:hover:not(:disabled) { background: var(--fill-2); }
+.th-day:disabled { cursor: default; }
+.th-dow { font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
+.th-num { font-size: 13px; font-variant-numeric: tabular-nums; }
+.th-day.is-busy   { background: var(--fill-2); border-color: var(--line); }
+.th-day.is-hold   { background: var(--highlight-soft); border-color: var(--highlight); }
+.th-day.is-booked { background: var(--accent-soft); border-color: var(--accent); }
+/* Dashed, because a request is not yet a commitment and must not look like one. */
+.th-day.is-pending { border-style: dashed; border-color: var(--accent); }
+.th-key { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 10px; }
+.th-key span { display: inline-flex; align-items: center; gap: 5px; }
+.th-sw { inline-size: 10px; block-size: 10px; border-radius: 3px; border: 1px solid var(--line); display: inline-block; }
+.th-sw.is-busy { background: var(--fill-2); }
+.th-sw.is-hold { background: var(--highlight-soft); border-color: var(--highlight); }
+.th-sw.is-booked { background: var(--accent-soft); border-color: var(--accent); }
+.th-sw.is-pending { border-style: dashed; border-color: var(--accent); }
+
+.th-up ul, .th-checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.th-up li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.th-checklist li { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.th-checklist li .lucide { inline-size: 13px; block-size: 13px; }
+.th-pct { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.th-bar { block-size: 5px; border-radius: 999px; background: var(--fill-2); overflow: hidden; margin-block-end: 10px; }
+.th-bar i { display: block; block-size: 100%; background: var(--accent); }
+.th-checklist .btn { margin-block-start: 10px; align-self: flex-start; }
+
+/* The one switch that decides whether any of this happens. */
+.th-avail { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+
+/* When somebody is next free. Quiet — it is a fact about the card, not a claim
+   the card is making, and the grid already has a rate and a rating competing
+   for the eye. */
+.mk-free { display: flex; align-items: center; gap: 5px; margin: 5px 0 0;
+  font-size: 11.5px; color: var(--accent); }
+.mk-free .lucide { inline-size: 13px; block-size: 13px; }
+
+/* Your own card, pinned above the results. Set apart with a rule and a caption
+   rather than a border around it: it is the same card, and making it look
+   different would defeat the point of showing it. */
+.mk-mine { margin-block-end: 14px; padding-block-end: 14px; border-block-end: 1px solid var(--line); }
+.mk-mine .mk-card { max-inline-size: 260px; }
+.mk-mine-cap { display: flex; align-items: center; gap: 6px; margin: 0 0 8px;
+  font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.mk-mine-cap .lucide { inline-size: 14px; block-size: 14px; }
+.mk-mine.is-hidden .mk-mine-cap { color: var(--danger); }
+.mk-mine.is-hidden .mk-card { opacity: .55; }
+
+/* ---- the profile editor's own controls (items 4 and 5) -------------------- */
+
+/* Saving / Saved / Couldn't save, beside the visibility pill. Silent at rest:
+   the absence of a warning is the normal state, and a permanent "Saved" stops
+   being information. */
+.tm-status { font-size: 12px; color: var(--muted); }
+.tm-status[data-state="saving"] { color: var(--faint); }
+.tm-status[data-state="saved"] { color: var(--ok); }
+.tm-status[data-state="error"] { color: var(--danger); }
+
+/* One search over every craft, replacing a department dropdown that fed a role
+   dropdown. The list is absolutely positioned so opening it does not shove the
+   rest of the form down the page. */
+.tm-craft-search { position: relative; }
+.tm-craft-search input { inline-size: 100%; }
+.tm-craft-list {
+  position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 20;
+  list-style: none; margin: 0; padding: 4px;
+  max-block-size: 240px; overflow-y: auto;
+  border: 1px solid var(--line-2); border-radius: 10px;
+  background: var(--surface); box-shadow: var(--shadow-sm);
+}
+.tm-craft-list[hidden] { display: none; }
+.tm-craft-hit {
+  display: block; inline-size: 100%; padding-block: 7px; padding-inline: 9px;
+  border: 0; border-radius: 7px; background: none; color: var(--text);
+  font: inherit; font-size: 13px; text-align: start; cursor: pointer;
+}
+.tm-craft-hit:hover { background: var(--fill-2); }
+.tm-craft-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tm-craft-none { padding: 7px 9px; font-size: 12.5px; color: var(--faint); }
+
+.tm-lang-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* One bio box with the language switch above it, rather than two half-width
+   boxes that looked like two required fields. */
+.tm-bio-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tm-bio-seg { margin-inline-start: auto; }
+.tm-bio textarea[hidden] { display: none; }
+
+/* What a producer will actually read, not a description of the setting. */
+.tm-rate-pv { margin: 6px 0 0; font-size: 12.5px; color: var(--text-2); }
+
+/* A reel is a picture. A list of URLs is the one way to show somebody their own
+   showreel without showing it to them. */
+.tm-md-thumb {
+  flex: none; inline-size: 64px; block-size: 36px;
+  display: grid; place-items: center; overflow: hidden;
+  border-radius: 6px; background: var(--fill-2); color: var(--faint);
+}
+.tm-md-thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.tm-media > li { display: flex; align-items: center; gap: 9px; }
+.tm-pin { font-size: 10px; letter-spacing: .06em; color: var(--accent); }

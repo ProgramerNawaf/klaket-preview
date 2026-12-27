@@ -21,19 +21,80 @@ window.KL = (function () {
       ? `<span class="kl-mark" style="${size};--kl-mark:url('${url}')" role="img" aria-label="${alt || ''}"></span>`
       : `<img src="${url}" alt="${alt || ''}" width="${px}" height="${px}" decoding="async">`;
   }
-  const api = { reduced, lenis: null, gsap: window.gsap, ScrollTrigger: window.ScrollTrigger };
+  /* The custom lettering, never typed (docs/brand/README.md: the words كلاكيت
+     and KLAKET inside the logo are drawn, so the only legal way to show the
+     name is the file). The one colour cut is used in both brands, as a mask,
+     so it takes the text colour it sits in and is right on ink, on paper and
+     in mono without three files. The art is 276 x 174, and px is its width:
+     the guide's minimum for the full logo on screen is 120. */
+  function wordmark(px, alt) {
+    const url = new URL('../brand/klaket-wordmark-mono.svg', SITE).href;
+    const h = Math.round(px * 174 / 276);
+    return `<span class="kl-word" style="width:${px}px;height:${h}px;--kl-mark:url('${url}')" role="img" aria-label="${alt || 'Klaket'}"></span>`;
+  }
+
+  /* Keep whatever is already on KL. lang.js runs before this and puts the
+     chosen language and the switch there; a fresh object would drop both. */
+  const api = Object.assign({}, window.KL,
+    { reduced, lenis: null, gsap: window.gsap, ScrollTrigger: window.ScrollTrigger });
 
   if (!window.gsap) {
     document.documentElement.classList.add('js-off');
-    return Object.assign(api, { mark, SITE });
+    return Object.assign(api, { mark, wordmark, SITE });
   }
+  /* The hrefs in the data are written relative to a page inside site/, which is
+     where every direction lives. A page outside site/ has to have them rebased
+     before nav, hero or footer reads any of them, and SITE above is the only
+     anchor that holds wherever the thing is published: it is site/ itself,
+     read off this script's own URL. So the same page works at docs/landing-page/
+     in the repo and at the root of a domain with site/ as its child, with no
+     attribute to keep in step with the deploy. Sign in is the app, the parent
+     of site/, so it loses a hop where the rest gain one.
+
+     data-root still wins where a page sets it, for a layout neither of those. */
+  const ROOT = document.documentElement.dataset.root;
+  if (window.KLDATA) {
+    (function rebase(node) {
+      for (const k in node) {
+        const v = node[k];
+        if (k === 'href' && typeof v === 'string' && v.startsWith('../')) {
+          const rel = v.slice(3);
+          node[k] = ROOT
+            ? (v.startsWith('../../') ? rel : ROOT + rel)
+            : new URL(rel, SITE).href;
+        } else if (v && typeof v === 'object') rebase(v);
+      }
+    })(window.KLDATA);
+  }
+
   gsap.registerPlugin(ScrollTrigger);
+
+  /* On a phone the address bar collapses as you scroll down and comes back as
+     you slow, and each of those is a resize: the viewport loses 60-ish pixels
+     and gets them back. A pinned trigger whose end is measured from
+     window.innerHeight re-measures on every one of them, and ScrollTrigger
+     corrects the scroll position to keep the pinned thing where it should be
+     - which, from the reader's side, is the page yanking backwards by exactly
+     the height of the address bar, over and over, while they are scrolling
+     fast. Reproduced here at 60px a time inside the pinned section.
+
+     This tells ScrollTrigger that a height-only resize on a touch device is
+     the address bar and not a real layout change. A rotation still counts. */
+  ScrollTrigger.config({ ignoreMobileResize: true });
 
   /* ---- smooth scroll ----------------------------------------------------
      Lenis replaces the browser's scroll easing. ScrollTrigger must be told to
      update on Lenis's own frames, and Lenis must be driven by the gsap ticker,
      or the two run on separate clocks and every pinned thing jitters. */
-  if (!reduced) {
+  /* A phone is not given Lenis at all. It was never smoothing touch - syncTouch
+     is off, because doubling the easing a phone already does feels like treacle
+     - so all it did there was run a frame loop of its own and push a
+     ScrollTrigger.update through it on every one of them, on top of the
+     scrolling the system was already doing perfectly well. Native scroll on
+     iOS is handled off the main thread; this put it back on. */
+  const phone = window.matchMedia('(max-width: 860px)').matches;
+
+  if (!reduced && !phone) {
     api.lenis = new Lenis({
       duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -45,7 +106,7 @@ window.KL = (function () {
     api.lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add((time) => api.lenis.raf(time * 1000));
     gsap.ticker.lagSmoothing(0);
-  } else {
+  } else if (reduced) {
     document.documentElement.classList.add('no-anim');
   }
 
@@ -136,7 +197,10 @@ window.KL = (function () {
     const target = document.querySelector(id);
     if (!target) {
       e.preventDefault();
-      location.href = SITE + id;
+      /* Same reasoning as nav.js: a page outside site/ names its own home,
+         or this sends the reader to the kit's internal gallery. */
+      const home = document.documentElement.dataset.sectionsHome;
+      location.href = (home ? new URL(home, location.href).href : SITE) + id;
       return;
     }
     e.preventDefault();
@@ -151,5 +215,5 @@ window.KL = (function () {
 
   document.addEventListener('DOMContentLoaded', () => autoReveal());
 
-  return Object.assign(api, { reveal, autoReveal, onScroll, paint, mark, SITE });
+  return Object.assign(api, { reveal, autoReveal, onScroll, paint, mark, wordmark, SITE });
 })();

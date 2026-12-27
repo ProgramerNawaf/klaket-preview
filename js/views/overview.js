@@ -4,6 +4,21 @@
 /* steps without their own illustration show their icon, drawn large */
 const OV_ICON = { brief: 'clipboard-list', concepts: 'lightbulb' };
 
+const ovT = (en, ar) => MPH.T(en, ar);
+
+/* A step's state used to be read back out of its own sentence: "Next up" picked the next action by running
+   /waiting on the client|being written|AI is reading/ over the line it had just written, and "blocked" by
+   running /^Needs |^Opens when/ over the same. That works exactly as long as the sentence is English. The
+   moment it is Arabic every test fails, every step looks actionable, and the production's next action is
+   whatever happens to sort first.
+
+   So a status now carries what it IS as a fourth element, and the prose is free to be in any language:
+     'wait'  waiting on the client or on an agent, so not yours to do
+     'block' cannot be started until an earlier step is done
+   Everything else is actionable. The two helpers below are the only readers. */
+const ovWaits = (st) => st && st[3] === 'wait';
+const ovBlocked = (st) => st && st[3] === 'block';
+
 /* one step card: big illustration, name, status line, progress. "Soon" steps are softer and open the demo page. */
 function ovCard({ id, label, line, kind = '', ratio = 0, live, href }) {
   const { esc, ui } = MPH;
@@ -32,7 +47,7 @@ MPH.view('overview', {
       return { scripts: scripts.data || [], bids: bids.data || [] };
     }
     // one round trip: every count the cards need, in parallel
-    const [briefs, pending, reviews, sets, ideas, treat, frames, events, locs, scripts, scenes, elements, shots, days, people, sheets, lines, bids] = await Promise.all([
+    const [briefs, pending, reviews, sets, ideas, treat, frames, events, locs, scripts, scenes, elements, shots, days, people, sheets, lines, bids, cast] = await Promise.all([
       q('briefs', 'version, status'),
       ctx.sb.from('brief_field_suggestions').select('id', { count: 'exact', head: true }).eq('production_id', pid).eq('status', 'pending'),
       q('brief_reviews', 'brief_version'),
@@ -51,8 +66,9 @@ MPH.view('overview', {
       q('call_sheets', 'id, status, version, shoot_day_id'),
       ctx.canSeeInternal ? q('budget_lines', 'qty, unit_cost, markup_pct') : Promise.resolve({ data: null }),
       q('client_bids', 'id, version, status, total'),
+      q('cast_members', 'id, kind, chosen_plate_id'),
     ]);
-    const extra = { briefs: briefs.data || [], pending: pending.count || 0, reviews: reviews.data || [], sets: sets.data || [], ideas: ideas.data || [], treatments: treat.data || [], frames: frames.data || [], events: events.data || [], locations: locs.data || [] };
+    const extra = { cast: cast.data || [], briefs: briefs.data || [], pending: pending.count || 0, reviews: reviews.data || [], sets: sets.data || [], ideas: ideas.data || [], treatments: treat.data || [], frames: frames.data || [], events: events.data || [], locations: locs.data || [] };
     return {
       scripts: scripts.data || [], scenes: scenes.data || [], elements: elements.data || [], shots: shots.data || [],
       days: days.data || [], people: people.data || [], sheets: sheets.data || [], lines: lines.data,
@@ -65,8 +81,12 @@ MPH.view('overview', {
     const { ui, esc, production: p } = ctx;
     const art = MPH.art;
     const latestBid = d.bids[0];
-    const bidPill = (b) => !b ? ui.pill('No bid yet') : b.status === 'approved' ? ui.pill(`v${b.version} approved`, 'ok') : b.status === 'sent' ? ui.pill(`v${b.version} with client`, 'warn') : b.status === 'changes_requested' ? ui.pill(`v${b.version} changes requested`, 'danger') : ui.pill(`v${b.version} draft`);
-    const dates = p.shoot_start ? `${MPH.date(p.shoot_start)}${p.shoot_end && p.shoot_end !== p.shoot_start ? ' – ' + MPH.date(p.shoot_end) : ''}` : 'Dates TBC';
+    const bidPill = (b) => !b ? ui.pill(ovT('No bid yet', 'لا عرض بعد'))
+      : b.status === 'approved' ? ui.pill(ovT(`v${b.version} approved`, `النسخة ${b.version} معتمدة`), 'ok')
+      : b.status === 'sent' ? ui.pill(ovT(`v${b.version} with client`, `النسخة ${b.version} عند العميل`), 'warn')
+      : b.status === 'changes_requested' ? ui.pill(ovT(`v${b.version} changes requested`, `النسخة ${b.version}: طُلبت تعديلات`), 'danger')
+      : ui.pill(ovT(`v${b.version} draft`, `النسخة ${b.version} مسودة`));
+    const dates = p.shoot_start ? `${MPH.date(p.shoot_start)}${p.shoot_end && p.shoot_end !== p.shoot_start ? ' – ' + MPH.date(p.shoot_end) : ''}` : ovT('Dates TBC', 'التواريخ تُحدد لاحقًا');
     const until = p.shoot_start ? MPH.daysUntil(p.shoot_start) : null;
 
     const hero = `
@@ -74,19 +94,23 @@ MPH.view('overview', {
         <div class="ov-hero-art">${p.cover ? MPH.sketch(p.cover, { wide: true }) : art.set()}</div>
         <div class="ov-hero-shade"></div>
         <div class="ov-hero-body">
-          <span class="eyebrow ov-eyebrow">${esc(p.client_name || 'No client yet')}${p.agency ? ' · ' + esc(p.agency) : ''}</span>
-          <h1 class="ov-title">${esc(p.title)}${p.title_ar ? ` <span class="ar">${esc(p.title_ar)}</span>` : ''}</h1>
-          ${p.summary ? `<p class="ov-summary">${esc(p.summary)}</p>` : ''}
+          <span class="eyebrow ov-eyebrow">${esc(p.client_name || MPH.t('No client yet'))}${p.agency ? ' · ' + esc(p.agency) : ''}</span>
+          <!-- Both titles, each in its own script, with the one being read first. Neither is a translation of
+               the other, so dropping one would lose a name somebody chose. -->
+          <h1 class="ov-title" dir="auto">${MPH.state.lang === 'ar' && p.title_ar
+            ? `${esc(p.title_ar)} <span class="ar" lang="en" dir="ltr">${esc(p.title)}</span>`
+            : `${esc(p.title)}${p.title_ar ? ` <span class="ar" lang="ar" dir="rtl">${esc(p.title_ar)}</span>` : ''}`}</h1>
+          ${p.summary ? `<p class="ov-summary" dir="auto">${esc(p.summary)}</p>` : ''}
           <div class="ov-meta">
-            <span class="ov-chip">${ui.icon('clapperboard')}${esc(p.format || 'Format TBC')}</span>
-            <span class="ov-chip">${ui.icon('calendar')}Shoot ${dates}${until > 0 ? ` · in ${until} day${until === 1 ? '' : 's'}` : ''}</span>
-            <span class="ov-chip">${ui.icon('package-check')}Delivery ${p.delivery ? MPH.date(p.delivery) : 'TBC'}</span>
+            <span class="ov-chip">${ui.icon('clapperboard')}${esc(p.format || ovT('Format TBC', 'الصيغة تُحدد لاحقًا'))}</span>
+            <span class="ov-chip">${ui.icon('calendar')}${ovT('Shoot', 'التصوير')} ${dates}${until > 0 ? ` · ${ovT(`in ${until} day${until === 1 ? '' : 's'}`, `بعد ${MPH.plural(until, 'day', 'days', 'يوم', 'أيام')}`)}` : ''}</span>
+            <span class="ov-chip">${ui.icon('package-check')}${ovT('Delivery', 'التسليم')} ${p.delivery ? MPH.date(p.delivery) : ovT('TBC', 'يُحدد لاحقًا')}</span>
             ${p.code ? `<span class="ov-chip mono">${esc(p.code)}</span>` : ''}
           </div>
         </div>
         ${ctx.canSeeInternal && !ctx.isClient ? `<div class="ov-edit row">
-          <button class="btn btn-sm" data-cover>${ui.icon('sparkles')}${p.cover ? 'New header image' : 'Create header image'}</button>
-          <button class="btn btn-sm" data-edit>${ui.icon('pencil')}Edit details</button></div>` : ''}
+          <button class="btn btn-sm" data-cover>${ui.icon('sparkles')}${ovT(p.cover ? 'New header image' : 'Create header image', p.cover ? 'صورة ترويسة جديدة' : 'أنشئ صورة ترويسة')}</button>
+          <button class="btn btn-sm" data-edit>${ui.icon('pencil')}${ovT('Edit details', 'عدّل التفاصيل')}</button></div>` : ''}
       </section>`;
 
     /* ---------------- client view: hero + two big cards */
@@ -96,10 +120,10 @@ MPH.view('overview', {
         <div class="page ov">
           ${hero}
           <div class="ov-band" style="--pc:var(--phase-band)">
-            <div class="ov-band-head"><span class="ov-band-num">For you</span><span class="ov-band-title">Your production</span></div>
+            <div class="ov-band-head"><span class="ov-band-num">${ovT('For you', 'لك')}</span><span class="ov-band-title">${ovT('Your production', 'إنتاجك')}</span></div>
             <div class="ov-steps">
-              ${ovCard({ id: 'script', label: 'Script', line: script ? `Version ${script.version}${script.locked ? ' · locked' : ''}` : 'Not shared yet', live: true, href: `#p.${p.id}.script` })}
-              ${ovCard({ id: 'budget', label: 'Bid', line: latestBid ? (latestBid.status === 'sent' ? 'Waiting for your decision' : `${MPH.sar(latestBid.total)} incl. VAT`) : 'No bid sent yet', kind: latestBid?.status === 'sent' ? 'warn' : '', live: true, href: `#p.${p.id}.budget` })}
+              ${ovCard({ id: 'script', label: ctx.t('Script'), line: script ? ovT(`Version ${script.version}${script.locked ? ' · locked' : ''}`, `النسخة ${script.version}${script.locked ? ' · مقفلة' : ''}`) : ovT('Not shared yet', 'لم تُشارك بعد'), live: true, href: `#p.${p.id}.script` })}
+              ${ovCard({ id: 'budget', label: ovT('Bid', 'العرض'), line: latestBid ? (latestBid.status === 'sent' ? ovT('Waiting for your decision', 'بانتظار قرارك') : ovT(`${MPH.sar(latestBid.total)} incl. VAT`, `${MPH.sar(latestBid.total)} شامل الضريبة`)) : ovT('No bid sent yet', 'لم يُرسل عرض بعد'), kind: latestBid?.status === 'sent' ? 'warn' : '', live: true, href: `#p.${p.id}.budget` })}
             </div>
           </div>
         </div>`;
@@ -116,53 +140,88 @@ MPH.view('overview', {
     const daysWithSheet = new Set(published.map((s) => s.shoot_day_id)).size;
     const confirmed = d.people.filter((x) => x.status === 'confirmed').length;
 
+    const nDays = (n) => MPH.plural(n, 'day', 'days', 'يوم', 'أيام');
     const status = {
-      script: script ? [`Version ${script.version}${script.locked ? ' · locked' : ''}`, 'ok', 1] : ['Add the script to begin', 'warn', 0],
-      breakdown: !script ? ['Needs a script first', '', 0]
-        : script.breakdown_status === 'running' ? ['AI is reading the script…', 'info', .5]
-        : d.elements.length ? [pending ? `${pending} suggestion${pending === 1 ? '' : 's'} to review` : `${d.elements.length} elements confirmed`, pending ? 'warn' : 'ok', accepted / d.elements.length]
-        : ['Ready to run', 'info', 0],
-      shotlist: d.shots.length ? [`${d.shots.length} shots · ${d.shots.filter((s) => s.done).length} done`, '', d.shots.filter((s) => s.done).length / d.shots.length] : [d.scenes.length ? 'Suggest shots with AI' : 'Needs scenes', '', 0],
-      stripboard: d.scenes.length ? [`${scheduled} of ${d.scenes.length} scenes on ${d.days.length} day${d.days.length === 1 ? '' : 's'}`, scheduled === d.scenes.length ? 'ok' : '', scheduled / d.scenes.length] : ['Needs scenes', '', 0],
-      budget: d.lines == null ? [latestBid ? `Bid ${MPH.sarK(latestBid.total)}` : 'Owners and producers only', '', latestBid ? 1 : 0]
-        : d.lines.length ? [`${MPH.sarK(clientTotal)} client · ${MPH.pct((clientTotal - internal) / clientTotal, 0)} margin`, '', latestBid ? 1 : .5] : ['Draft with AI or add lines', '', 0],
-      crew: d.people.length ? [`${d.people.length} people · ${confirmed} confirmed`, confirmed === d.people.length ? 'ok' : '', confirmed / d.people.length] : ['Add your crew', '', 0],
-      callsheets: published.length ? [`${daysWithSheet} of ${d.days.length || daysWithSheet} days sent`, 'ok', d.days.length ? daysWithSheet / d.days.length : 1] : [d.days.length ? 'Create the first call sheet' : 'Needs shoot days', '', 0],
+      script: script
+        ? [ovT(`Version ${script.version}${script.locked ? ' · locked' : ''}`, `النسخة ${script.version}${script.locked ? ' · مقفلة' : ''}`), 'ok', 1]
+        : [ovT('Add the script to begin', 'أضف النص عشان تبدأ'), 'warn', 0],
+      breakdown: !script ? [ovT('Needs a script first', 'يحتاج نصًا أولًا'), '', 0, 'block']
+        : script.breakdown_status === 'running' ? [ovT('AI is reading the script…', 'الذكاء الاصطناعي يقرأ النص…'), 'info', .5, 'wait']
+        : d.elements.length ? [pending
+            ? ovT(`${pending} suggestion${pending === 1 ? '' : 's'} to review`, `${MPH.plural(pending, 'suggestion', 'suggestions', 'اقتراح', 'اقتراحات')} للمراجعة`)
+            : ovT(`${d.elements.length} elements confirmed`, `${d.elements.length} عنصرًا مؤكدًا`), pending ? 'warn' : 'ok', accepted / d.elements.length]
+        : [ovT('Ready to run', 'جاهز للتشغيل'), 'info', 0],
+      shotlist: d.shots.length
+        ? [ovT(`${d.shots.length} shots · ${d.shots.filter((s) => s.done).length} done`, `${d.shots.length} لقطة · ${d.shots.filter((s) => s.done).length} منجزة`), '', d.shots.filter((s) => s.done).length / d.shots.length]
+        : d.scenes.length ? [ovT('Suggest shots with AI', 'اقترح اللقطات بالذكاء الاصطناعي'), '', 0] : [ovT('Needs scenes', 'يحتاج مشاهد'), '', 0, 'block'],
+      stripboard: d.scenes.length
+        ? [ovT(`${scheduled} of ${d.scenes.length} scenes on ${d.days.length} day${d.days.length === 1 ? '' : 's'}`, `${scheduled} من ${d.scenes.length} مشهدًا على ${nDays(d.days.length)}`), scheduled === d.scenes.length ? 'ok' : '', scheduled / d.scenes.length]
+        : [ovT('Needs scenes', 'يحتاج مشاهد'), '', 0, 'block'],
+      budget: d.lines == null
+        ? (latestBid ? [ovT(`Bid ${MPH.sarK(latestBid.total)}`, `العرض ${MPH.sarK(latestBid.total)}`), '', 1] : [ovT('Owners and producers only', 'للمالك والمنتجين فقط'), '', 0, 'block'])
+        : d.lines.length ? [ovT(`${MPH.sarK(clientTotal)} client · ${MPH.pct((clientTotal - internal) / clientTotal, 0)} margin`, `${MPH.sarK(clientTotal)} للعميل · هامش ${MPH.pct((clientTotal - internal) / clientTotal, 0)}`), '', latestBid ? 1 : .5]
+        : [ovT('Draft with AI or add lines', 'اكتب مسودة بالذكاء الاصطناعي أو أضف بنودًا'), '', 0],
+      crew: d.people.length
+        ? [ovT(`${d.people.length} people · ${confirmed} confirmed`, `${d.people.length} شخصًا · ${confirmed} مؤكدًا`), confirmed === d.people.length ? 'ok' : '', confirmed / d.people.length]
+        : [ovT('Add your crew', 'أضف طاقمك'), '', 0],
+      callsheets: published.length
+        ? [ovT(`${daysWithSheet} of ${d.days.length || daysWithSheet} days sent`, `أُرسلت ${daysWithSheet} من ${d.days.length || daysWithSheet} يومًا`), 'ok', d.days.length ? daysWithSheet / d.days.length : 1]
+        : d.days.length ? [ovT('Create the first call sheet', 'أنشئ أول ورقة نداء'), '', 0] : [ovT('Needs shoot days', 'يحتاج أيام تصوير'), '', 0, 'block'],
     };
     const bLatest = [...(d.briefs || [])].sort((a, b) => b.version - a.version)[0];
     const reviewed = bLatest && (d.reviews || []).some((r) => r.brief_version === bLatest.version);
-    status.brief = !bLatest ? ['Start it, or book the kickoff', '', 0]
-      : bLatest.status === 'approved' ? [`v${bLatest.version} approved by the client`, 'ok', 1]
-      : bLatest.status === 'sent' ? [`v${bLatest.version} waiting on the client`, 'warn', .8]
-      : bLatest.status === 'changes_requested' ? [`v${bLatest.version}: changes requested`, 'warn', .5]
-      : d.pending ? [`v${bLatest.version} draft · ${d.pending} suggestion${d.pending === 1 ? '' : 's'} to review`, 'warn', .3]
-      : reviewed ? [`v${bLatest.version} reviewed · ready to send`, '', .6]
-      : [`v${bLatest.version} draft`, '', .2];
+    const vN = (n) => ovT(`v${n}`, `النسخة ${n}`);
+    status.brief = !bLatest ? [ovT('Start it, or book the kickoff', 'ابدأه، أو احجز اجتماع الانطلاق'), '', 0]
+      : bLatest.status === 'approved' ? [ovT(`v${bLatest.version} approved by the client`, `${vN(bLatest.version)} معتمدة من العميل`), 'ok', 1]
+      : bLatest.status === 'sent' ? [ovT(`v${bLatest.version} waiting on the client`, `${vN(bLatest.version)} بانتظار العميل`), 'warn', .8, 'wait']
+      : bLatest.status === 'changes_requested' ? [ovT(`v${bLatest.version}: changes requested`, `${vN(bLatest.version)}: طُلبت تعديلات`), 'warn', .5]
+      : d.pending ? [ovT(`v${bLatest.version} draft · ${d.pending} suggestion${d.pending === 1 ? '' : 's'} to review`, `${vN(bLatest.version)} مسودة · ${MPH.plural(d.pending, 'suggestion', 'suggestions', 'اقتراح', 'اقتراحات')} للمراجعة`), 'warn', .3]
+      : reviewed ? [ovT(`v${bLatest.version} reviewed · ready to send`, `${vN(bLatest.version)} روجعت · جاهزة للإرسال`), '', .6]
+      : [ovT(`v${bLatest.version} draft`, `${vN(bLatest.version)} مسودة`), '', .2];
     const cSet = [...(d.sets || [])].filter((x) => x.status !== 'archived').sort((a, b) => b.version - a.version)[0];
     const cIdeas = cSet ? (d.ideas || []).filter((c) => c.set_id === cSet.id && c.status === 'active') : [];
     const chosen = cSet && (d.ideas || []).find((c) => c.id === cSet.selected_concept_id);
-    status.concepts = !cSet ? [(d.reviews || []).length ? 'The ideas are being written' : 'Opens when the brief is reviewed', '', 0]
-      : cSet.status === 'selected' ? [`Client chose “${chosen && chosen.title ? chosen.title : 'an idea'}”`, 'ok', 1]
-      : cSet.status === 'sent' ? [`${cIdeas.length} ideas · waiting on the client`, 'warn', .8]
-      : [`${cIdeas.length} ideas · draft, internal`, '', .5];
+    status.concepts = !cSet
+      ? ((d.reviews || []).length
+          ? [ovT('The ideas are being written', 'الأفكار قيد الكتابة'), '', 0, 'wait']
+          : [ovT('Opens when the brief is reviewed', 'يفتح بعد مراجعة الموجز'), '', 0, 'block'])
+      : cSet.status === 'selected' ? [ovT(`Client chose “${chosen && chosen.title ? chosen.title : 'an idea'}”`, `العميل اختار «${chosen && chosen.title ? chosen.title : 'فكرة'}»`), 'ok', 1]
+      : cSet.status === 'sent' ? [ovT(`${cIdeas.length} ideas · waiting on the client`, `${cIdeas.length} أفكار · بانتظار العميل`), 'warn', .8, 'wait']
+      : [ovT(`${cIdeas.length} ideas · draft, internal`, `${cIdeas.length} أفكار · مسودة داخلية`), '', .5];
     const tLatest = [...(d.treatments || [])].sort((a, b) => b.version - a.version)[0];
-    status.treatment = !tLatest ? ['Write it, or draft it with AI', '', 0]
-      : tLatest.status === 'approved' ? [`v${tLatest.version} approved by the client`, 'ok', 1]
-      : tLatest.status === 'sent' ? [`v${tLatest.version} waiting on the client`, 'warn', .7]
-      : tLatest.status === 'changes_requested' ? [`v${tLatest.version}: changes requested`, 'warn', .5]
-      : [`v${tLatest.version} draft`, '', .4];
-    status.storyboard = d.frames?.length ? [`${d.frames.length} frame${d.frames.length === 1 ? '' : 's'}${p.share_storyboard ? ' · shared' : ''}`, p.share_storyboard ? 'ok' : '', d.shots.length ? Math.min(1, d.frames.length / d.shots.length) : 1] : [d.shots.length ? 'Board it from the shot list' : 'Add frames', '', 0];
-    status.calendar = d.events?.length ? [`${d.events.length} upcoming event${d.events.length === 1 ? '' : 's'}`, '', 1] : ['Plan recces, casting and reviews', '', 0];
+    status.treatment = !tLatest ? [ovT('Write it, or draft it with AI', 'اكتبها، أو اكتب مسودة بالذكاء الاصطناعي'), '', 0]
+      : tLatest.status === 'approved' ? [ovT(`v${tLatest.version} approved by the client`, `${vN(tLatest.version)} معتمدة من العميل`), 'ok', 1]
+      : tLatest.status === 'sent' ? [ovT(`v${tLatest.version} waiting on the client`, `${vN(tLatest.version)} بانتظار العميل`), 'warn', .7, 'wait']
+      : tLatest.status === 'changes_requested' ? [ovT(`v${tLatest.version}: changes requested`, `${vN(tLatest.version)}: طُلبت تعديلات`), 'warn', .5]
+      : [ovT(`v${tLatest.version} draft`, `${vN(tLatest.version)} مسودة`), '', .4];
+    status.storyboard = d.frames?.length
+      ? [ovT(`${d.frames.length} frame${d.frames.length === 1 ? '' : 's'}${p.share_storyboard ? ' · shared' : ''}`, `${MPH.plural(d.frames.length, 'frame', 'frames', 'لقطة', 'لقطات')}${p.share_storyboard ? ' · مشاركة' : ''}`), p.share_storyboard ? 'ok' : '', d.shots.length ? Math.min(1, d.frames.length / d.shots.length) : 1]
+      : [ovT(d.shots.length ? 'Board it from the shot list' : 'Add frames', d.shots.length ? 'ارسمها من قائمة اللقطات' : 'أضف لقطات'), '', 0];
+    status.calendar = d.events?.length
+      ? [ovT(`${d.events.length} upcoming event${d.events.length === 1 ? '' : 's'}`, `${MPH.plural(d.events.length, 'event', 'events', 'موعد', 'مواعيد')} قادمة`), '', 1]
+      : [ovT('Plan recces, casting and reviews', 'خطّط للمعاينات والكاستنج والمراجعات'), '', 0];
     const locs = d.locations || [];
     const approved = locs.filter((l) => ['approved', 'not_needed'].includes(l.permit_status)).length;
-    status.locations = locs.length ? [`${locs.length} location${locs.length === 1 ? '' : 's'} · ${approved} cleared`, approved === locs.length ? 'ok' : 'warn', approved / locs.length] : ['Add your locations and permits', '', 0];
+    status.locations = locs.length
+      ? [ovT(`${locs.length} location${locs.length === 1 ? '' : 's'} · ${approved} cleared`, `${MPH.plural(locs.length, 'location', 'locations', 'موقع', 'مواقع')} · ${approved} مصرّح`), approved === locs.length ? 'ok' : 'warn', approved / locs.length]
+      : [ovT('Add your locations and permits', 'أضف مواقعك وتصاريحك'), '', 0];
+    const faces = (d.cast || []).filter((c) => c.kind !== 'location');
+    const set = faces.filter((c) => c.chosen_plate_id).length;
+    status.cast = !(d.cast || []).length
+      ? (d.shots.length || d.scenes.length
+          ? [ovT('Build the cast sheet', 'ابنِ ورقة الممثلين'), '', 0]
+          : [ovT('Needs scenes or shots', 'يحتاج مشاهد أو لقطات'), '', 0, 'block'])
+      : set === faces.length ? [ovT(`${faces.length} character${faces.length === 1 ? '' : 's'} · every face chosen`, `${MPH.plural(faces.length, 'character', 'characters', 'شخصية', 'شخصيات')} · كل الوجوه مختارة`), 'ok', 1]
+      : [ovT(`${set} of ${faces.length} face${faces.length === 1 ? '' : 's'} chosen`, `اختير ${set} من ${MPH.plural(faces.length, 'face', 'faces', 'وجه', 'وجوه')}`), 'warn', faces.length ? set / faces.length : 0];
     const todayDay = d.days.find((x) => x.date === MPH.today());
-    status.shootday = todayDay ? [`Shooting today · Day ${todayDay.day_no}`, 'info', .5] : d.days.length ? ['Opens on the shoot day', '', 0] : ['Needs shoot days', '', 0];
+    status.shootday = todayDay ? [ovT(`Shooting today · Day ${todayDay.day_no}`, `تصوير اليوم · اليوم ${todayDay.day_no}`), 'info', .5]
+      : d.days.length ? [ovT('Opens on the shoot day', 'يفتح يوم التصوير'), '', 0]
+      : [ovT('Needs shoot days', 'يحتاج أيام تصوير'), '', 0, 'block'];
 
     const phaseState = (ph) => {
       const order = MPH.PHASES.map((x) => x.id), cur = order.indexOf(MPH.phaseOf(p));
       const i = order.indexOf(ph.id);
-      return i < cur ? 'Complete' : i === cur ? 'In progress' : 'Up next';
+      return ctx.t(i < cur ? 'Complete' : i === cur ? 'In progress' : 'Up next');
     };
     const PHASE_NAMES = { pre: ['Phase one', 'Pre-production'], prod: ['Phase two', 'Production'], post: ['Phase three', 'Post and delivery'] };
 
@@ -178,7 +237,7 @@ MPH.view('overview', {
           <div class="ov-group-cards" role="list">
             ${ids.map((id) => {
               const [, stepLabel, , isLive] = tab(id);
-              const [line, kind, ratio] = status[id] || ['Coming soon', '', 0];
+              const [line, kind, ratio] = status[id] || [ctx.t('Coming soon'), '', 0];
               return ovCard({ id, label: ctx.t(stepLabel), line, kind, ratio, live: !!isLive, href: `#p.${p.id}.${id}` });
             }).join('')}
           </div>
@@ -187,7 +246,7 @@ MPH.view('overview', {
         <section class="ov-band ov-phase" style="--pc:${ph.color};animation-delay:${pi * 90}ms">
           <header class="ov-band-head">
             <span class="stack" style="gap:2px"><span class="ov-band-num">${ctx.t(num)}</span><span class="ov-band-title">${ctx.t(title)}</span></span>
-            <span class="ov-band-state">${phaseState(ph)}<br>${live ? `${live} live` : ctx.t('Coming soon')}</span>
+            <span class="ov-band-state">${phaseState(ph)}<br>${live ? ovT(`${live} live`, `${live} مفعّلة`) : ctx.t('Coming soon')}</span>
           </header>
           <div class="ov-groups">${groups}</div>
         </section>`;
@@ -195,14 +254,35 @@ MPH.view('overview', {
 
     /* next up: the first step that needs the producer, in the order the work happens. Steps waiting on the client or
        on an agent are listed apart; steps that need an earlier one are skipped. */
-    const ORDER = ['brief', 'concepts', 'script', 'breakdown', 'treatment', 'storyboard', 'shotlist', 'stripboard', 'budget', 'crew', 'locations', 'callsheets'];
+    const ORDER = ['brief', 'concepts', 'script', 'breakdown', 'treatment', 'cast', 'shotlist', 'storyboard', 'stripboard', 'budget', 'crew', 'locations', 'callsheets'];
     const routeOf = (id) => (id === 'breakdown' ? 'script' : id);
     const labelOf = (id) => (id === 'breakdown' ? 'AI Breakdown' : (MPH.PHASES.flatMap((ph) => ph.tabs).find((x) => x[0] === id) || [])[1] || id);
-    const waits = (line) => /waiting on the client|being written|AI is reading/i.test(line);
-    const blocked = (line) => /^Needs |^Opens when|owners and producers only/i.test(line);
-    const todo = ORDER.filter((id) => status[id] && !waits(status[id][0]) && !blocked(status[id][0]) && status[id][1] !== 'ok' && status[id][2] < 1);
-    const waiting = ORDER.filter((id) => status[id] && waits(status[id][0]));
+    const todo = ORDER.filter((id) => status[id] && !ovWaits(status[id]) && !ovBlocked(status[id]) && status[id][1] !== 'ok' && status[id][2] < 1);
+    const waiting = ORDER.filter((id) => ovWaits(status[id]));
     const nextId = todo[0];
+    /* The tab strip reads this. One dot a tab, and exactly ONE of them is red: the single next action, the same
+       one this card names. The guide allows signal red once a screen, so a red dot on every unfinished module
+       would break the rule and, worse, stop pointing anywhere. Everything else is teal, hollow or absent. */
+    const dotOf = (id) => {
+      const st = status[id];
+      if (!st) return '';
+      if (id === nextId) return 'now';
+      if (ovWaits(st)) return 'waiting';
+      if (ovBlocked(st)) return 'blocked';
+      if (st[1] === 'ok' || st[2] >= 1) return 'done';
+      return st[2] > 0 ? 'part' : '';
+    };
+    /* Keyed by ROUTE, not by module: the AI Breakdown is a step with its own status but no tab of its own - it
+       lives inside Script - so keying by module left the production's actual next action with nowhere to show.
+       Where two steps share a tab, the more urgent of the two wins it. */
+    const RANK = { now: 5, waiting: 4, part: 3, done: 2, blocked: 1, '': 0 };
+    const dots = {}, lines = {};
+    for (const id of Object.keys(status)) {
+      const route = routeOf(id), k = dotOf(id);
+      if (!(route in dots) || RANK[k] > RANK[dots[route]]) { dots[route] = k; lines[route] = status[id][0]; }
+    }
+    MPH.modStatus = { pid: p.id, dots, lines };
+    if (MPH.paintStepDots) requestAnimationFrame(MPH.paintStepDots);
     const stepChip = (id, cls = '') => `<a class="chip ov-then ${cls}" href="#p.${p.id}.${routeOf(id)}">${esc(ctx.t(labelOf(id)))}</a>`;
     const next = nextId ? `
       <section class="ov-next" aria-labelledby="ov-next-t">
@@ -211,18 +291,18 @@ MPH.view('overview', {
           <h2 class="ov-next-title" id="ov-next-t">${esc(ctx.t(labelOf(nextId)))}</h2>
           <p class="ov-next-line">${esc(status[nextId][0])}</p>
         </div>
-        <a class="btn btn-primary ov-next-go" href="#p.${p.id}.${routeOf(nextId)}">${esc(`Open ${ctx.t(labelOf(nextId))}`)}${ui.icon(MPH.state.lang === 'ar' ? 'arrow-left' : 'arrow-right')}</a>
+        <a class="btn btn-primary ov-next-go" href="#p.${p.id}.${routeOf(nextId)}">${esc(ovT(`Open ${ctx.t(labelOf(nextId))}`, `افتح ${ctx.t(labelOf(nextId))}`))}${ui.icon(MPH.state.lang === 'ar' ? 'arrow-left' : 'arrow-right')}</a>
         <div class="ov-next-after">
-          ${todo.length > 1 ? `<span class="small muted">Then</span>${todo.slice(1, 4).map((id) => stepChip(id)).join('')}` : ''}
-          ${waiting.length ? `<span class="small muted ov-next-wait">${ui.icon('hourglass')}Waiting</span>${waiting.map((id) => stepChip(id, 'wait')).join('')}` : ''}
+          ${todo.length > 1 ? `<span class="small muted">${ovT('Then', 'ثم')}</span>${todo.slice(1, 4).map((id) => stepChip(id)).join('')}` : ''}
+          ${waiting.length ? `<span class="small muted ov-next-wait">${ui.icon('hourglass')}${ovT('Waiting', 'بالانتظار')}</span>${waiting.map((id) => stepChip(id, 'wait')).join('')}` : ''}
         </div>
       </section>` : '';
 
     const tiles = [
-      ['clapperboard', d.scenes.length, 'Scenes', `${d.elements.length} elements`],
-      ['list-video', d.shots.length, 'Shots', `${d.shots.filter((s) => s.done).length} done`],
-      ['users', d.people.length, 'People on the job', `${confirmed} confirmed`],
-      ['receipt', latestBid ? MPH.sarK(latestBid.total) : '—', 'Client bid', ''],
+      ['clapperboard', d.scenes.length, ovT('Scenes', 'المشاهد'), ovT(`${d.elements.length} elements`, `${d.elements.length} عنصرًا`)],
+      ['list-video', d.shots.length, ctx.t('Shots'), ovT(`${d.shots.filter((s) => s.done).length} done`, `${d.shots.filter((s) => s.done).length} منجزة`)],
+      ['users', d.people.length, ovT('People on the job', 'أشخاص على العمل'), ovT(`${confirmed} confirmed`, `${confirmed} مؤكدًا`)],
+      ['receipt', latestBid ? MPH.sarK(latestBid.total) : '—', ovT('Client bid', 'عرض العميل'), ''],
     ];
 
     return `
@@ -245,13 +325,13 @@ MPH.view('overview', {
     if (edit) edit.addEventListener('click', () => MPH.openProductionForm(ctx, ctx.production));
     const cov = root.querySelector('[data-cover]');
     if (cov) cov.addEventListener('click', async () => {
-      cov.disabled = true; cov.innerHTML = `${ctx.ui.spinner()}Drawing…`;
+      cov.disabled = true; cov.innerHTML = `${ctx.ui.spinner()}${ovT('Drawing…', 'جارٍ الرسم…')}`;
       root.querySelector('.ov-hero').classList.add('is-drawing');
       try {
         const spec = await MPH.illus.cover(ctx, ctx.production.id);
-        if (spec) { ctx.production.cover = spec; ctx.toast('New header image ready', 'sparkles'); }
+        if (spec) { ctx.production.cover = spec; ctx.toast(ovT('New header image ready', 'صورة الترويسة الجديدة جاهزة'), 'sparkles'); }
         ctx.refreshAll();
-      } catch (ex) { ctx.toastError(ex); cov.disabled = false; cov.innerHTML = `${ctx.ui.icon('sparkles')}Try again`; MPH.icons(); root.querySelector('.ov-hero').classList.remove('is-drawing'); }
+      } catch (ex) { ctx.toastError(ex); cov.disabled = false; cov.innerHTML = `${ctx.ui.icon('sparkles')}${ctx.t('Try again')}`; MPH.icons(); root.querySelector('.ov-hero').classList.remove('is-drawing'); }
     });
     // spotlight that follows the pointer on step cards
     root.querySelectorAll('.ov-step').forEach((el) => el.addEventListener('pointermove', (e) => {

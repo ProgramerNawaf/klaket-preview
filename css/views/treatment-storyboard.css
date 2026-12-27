@@ -391,3 +391,146 @@ html.tr-show-open, html.tr-show-open body { overflow: hidden; }
 /* AI illustration inside a frame (no uploaded image) */
 .sbd-sketch { position: absolute; inset: 0; display: block; }
 .sbd-sketch svg.sk { width: 100%; height: 100%; display: block; }
+
+/* ------------------------------------------------------------------ Cast & Continuity
+   The sheet that holds a character still across the treatment, the storyboard and the shot list. A card is one
+   person; its plates are the candidate faces, and the chosen one is ringed. */
+.cast-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.cast-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+}
+/* a character with no face chosen yet is the thing to act on, so it is the one that is marked */
+.cast-card:not(.is-set) { border-style: dashed; border-color: var(--line-2); background: var(--fill-1, var(--surface)); }
+.cast-card > header { display: flex; align-items: flex-start; gap: 10px; }
+.cast-card h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.cast-card p { margin: 0; font-size: 13px; line-height: 1.5; }
+.cast-anchors { margin: 2px 0 0; padding-inline-start: 16px; font-size: 12px; color: var(--text-2); }
+.cast-anchors li { margin: 1px 0; }
+
+.cast-plates { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-top: 2px; }
+.cast-plate {
+  position: relative; display: block; padding: 0; overflow: hidden; cursor: pointer;
+  aspect-ratio: 4 / 5; border: 2px solid transparent; border-radius: 10px;
+  /* the plate is shown whole, so the letterbox bars are part of the design: the deep brand teal in both
+     themes, which reads as a film frame rather than as an empty box */
+  background: var(--teal-deep); outline-offset: 2px;
+}
+/* the whole plate is shown, never cropped: a face judged on a crop is not the face that gets painted */
+.cast-plate img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cast-plate-missing { position: absolute; inset: 0; background: var(--fill-2, var(--line)); }
+.cast-plate-tag {
+  position: absolute; inset-inline: 0; bottom: 0; padding: 3px 6px;
+  font-size: 10px; font-weight: 600; letter-spacing: .02em;
+  /* paper on the brand teal, the pairing the guide checks at 6.6:1 — not white on a guessed rgba */
+  color: var(--paper); background: color-mix(in srgb, var(--teal-deep) 82%, transparent);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cast-plate.is-on { border-color: var(--accent); }
+.cast-plate.is-on .cast-plate-tag { background: var(--primary); color: var(--on-primary); }
+.cast-plate:hover { border-color: var(--line-2); }
+.cast-plate:focus-visible { border-color: var(--accent); }
+
+@media (max-width: 640px) {
+  .cast-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------------------ the merged Treatment
+   A section carries what the Lookbook used to hold: the grade's colours, the pictures that belong with it, and —
+   on a scene — the props and costumes that scene needs, read directly under the scene rather than in a separate
+   list for the whole film. */
+.tr-sw-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+.tr-sw {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  font-size: 12px; color: var(--muted);
+}
+.tr-sw i { width: 18px; height: 18px; border-radius: 50%; display: block; border: 1px solid var(--line-2); flex: none; }
+.tr-sw b { font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 500; font-size: 11px; color: var(--text); letter-spacing: .02em; }
+
+.tr-plates { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 2px; }
+.tr-plate { position: relative; margin: 0; border-radius: 10px; overflow: hidden; background: var(--fill-1, var(--surface)); border: 1px solid var(--line); }
+.tr-plate img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.tr-plate-gone { display: block; aspect-ratio: 4 / 3; background: var(--fill-2, var(--line)); }
+.tr-plate figcaption { padding: 7px 9px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.tr-plate-cap { width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 7px 9px; font: inherit; font-size: 12px; color: var(--text); }
+.tr-plate-cap:focus { outline: 2px solid var(--primary); outline-offset: -2px; }
+.tr-plate-del { position: absolute; top: 6px; inset-inline-end: 6px; background: var(--surface); border-radius: 8px; opacity: 0; transition: opacity .15s; }
+.tr-plate:hover .tr-plate-del, .tr-plate:focus-within .tr-plate-del { opacity: 1; }
+.tr-plate-add {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+  aspect-ratio: 4 / 3; border: 1px dashed var(--line-2); border-radius: 10px; color: var(--muted); font-size: 12px; text-align: center;
+}
+.tr-plate-add:hover { color: var(--text); border-color: var(--primary); }
+
+.tr-needs { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 16px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tr-need { min-width: 180px; }
+.tr-need-k {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px;
+  font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--faint);
+}
+.tr-need-k svg.lucide { width: 13px; height: 13px; }
+.tr-need ul { margin: 0; padding-inline-start: 18px; font-size: 13.5px; line-height: 1.6; color: var(--text-2, var(--text)); }
+
+/* ------------------------------------------------------------------ Wardrobe & props
+   The same cast facts read along the other axis: not "who is this person" but "what do I have to have ready,
+   for whom, on which day". So it is a list of scenes in shooting order rather than a grid of people, and it is
+   laid out to be read down the left edge — the scene number, then who, then what — because that is how
+   somebody holding it on set finds their place. */
+.wd-sheet { display: flex; flex-direction: column; gap: 12px; }
+.wd-scene { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.wd-scene > header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--raised); border-bottom: 1px solid var(--line); }
+.wd-scene > header h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.wd-scene > header p { margin: 0; display: flex; align-items: center; gap: 4px; }
+.wd-scene > header svg.lucide { width: 12px; height: 12px; }
+/* the scene number is the thing a supervisor scans for, so it is the one typographic anchor in the row */
+.wd-no {
+  flex: none; min-width: 30px; padding: 3px 7px; text-align: center;
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--accent-soft); color: var(--accent); border-radius: 7px;
+}
+.wd-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line-2); }
+.wd-row:first-of-type { border-top: 0; }
+.wd-row.is-editing { background: var(--raised); }
+.wd-who { flex: none; width: 140px; display: flex; flex-direction: column; gap: 1px; }
+.wd-who strong { font-size: 13px; }
+/* the role is a sentence the cast agent wrote, not a job title, so it is clamped rather than allowed to
+   push the column taller than the wardrobe it labels */
+.wd-who span.tiny { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
+.wd-what { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.wd-what p { margin: 0; font-size: 13px; line-height: 1.5; }
+.wd-what p svg.lucide { width: 13px; height: 13px; margin-inline-end: 4px; vertical-align: -2px; }
+.wd-props { display: flex; flex-wrap: wrap; gap: 5px; }
+.wd-props .tag { display: inline-flex; align-items: center; gap: 4px; }
+.wd-props .tag svg.lucide { width: 12px; height: 12px; }
+.wd-cont { color: var(--text-2); font-style: italic; }
+.wd-same { color: var(--faint); font-style: italic; }
+.wd-row .wd-edit { flex: none; opacity: 0; transition: opacity .12s; }
+.wd-row:hover .wd-edit, .wd-row:focus-within .wd-edit { opacity: 1; }
+
+.wd-form label { display: flex; flex-direction: column; gap: 3px; }
+.wd-form input { width: 100%; font: inherit; font-size: 13px; padding: 6px 9px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+.wd-form input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary); }
+
+.wd-from-script { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px solid var(--line-2); background: var(--fill-1, var(--raised)); }
+.wd-from-script > span.tiny { display: inline-flex; align-items: center; gap: 4px; }
+.wd-from-script svg.lucide { width: 12px; height: 12px; }
+.wd-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; background: var(--surface); border: 1px dashed var(--line-2); border-radius: 14px; }
+.wd-empty p { margin: 0; max-width: 62ch; font-size: 13px; line-height: 1.6; color: var(--text-2); }
+
+/* on a phone the three-column row becomes two stacked blocks: the name, then everything about it */
+@media (max-width: 640px) {
+  .wd-row { flex-wrap: wrap; gap: 6px; }
+  .wd-who { width: 100%; flex-direction: row; align-items: baseline; gap: 6px; }
+  .wd-what { flex-basis: 100%; }
+  .wd-row .wd-edit { opacity: 1; position: absolute; inset-inline-end: 10px; }
+  .wd-row { position: relative; }
+}
+
+/* which language the agents write this production's sheets in — a production setting, not a reader setting */
+.wd-lang { display: inline-flex; align-items: center; gap: 7px; }
+.wd-lang .seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+.wd-lang .seg button { padding: 3px 9px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.wd-lang .seg button:hover { color: var(--text); }
+.wd-lang .seg button.on { background: var(--accent); color: var(--accent-ink, #fff); }
+.wd-lang .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

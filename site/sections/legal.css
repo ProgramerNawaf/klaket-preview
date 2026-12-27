@@ -1,0 +1,134 @@
+/* The terms and the privacy notice.
+
+   A reading page, not a landing section: one column, generous leading, and a
+   measure that stops around 68 characters so a long clause does not run the
+   width of a laptop. Everything is logical-property based (inline-start,
+   margin-inline) so Arabic mirrors without a second stylesheet. */
+
+.lg {
+  --lg-measure: 68ch;
+  max-width: var(--lg-measure);
+  margin: 0 auto;
+  padding: clamp(5rem, 12vw, 8rem) clamp(1.25rem, 5vw, 2rem) clamp(4rem, 10vw, 7rem);
+}
+
+.lg__head { margin-block-end: clamp(2.5rem, 6vw, 4rem); }
+
+.lg__head h1 {
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  margin: 0 0 0.75rem;
+}
+
+.lg__ver {
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.62;
+  margin: 0 0 2rem;
+}
+:root[lang="ar"] .lg__ver { text-transform: none; letter-spacing: 0; }
+
+.lg p { line-height: 1.75; margin: 0 0 1.1em; }
+.lg__head p { font-size: 1.0625rem; }
+
+/* Sections -------------------------------------------------------------- */
+.lg__sec { margin-block-start: clamp(2.25rem, 5vw, 3.25rem); }
+
+.lg__sec h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: clamp(1.125rem, 2.5vw, 1.375rem);
+  line-height: 1.3;
+  text-wrap: balance;
+  margin: 0 0 0.9rem;
+}
+
+/* The number is a landmark for "the bit about deletion", not decoration —
+   which is why it is quiet and the heading keeps the weight. */
+.lg__n {
+  flex: none;
+  min-width: 1.6em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  opacity: 0.45;
+}
+
+/* Field list ------------------------------------------------------------ */
+.lg__fields {
+  margin: 0 0 1.4em;
+  padding: 0;
+  display: grid;
+  gap: 0.1rem 1.25rem;
+}
+@media (min-width: 40rem) {
+  .lg__fields { grid-template-columns: minmax(10rem, 15rem) 1fr; }
+}
+.lg__fields dt { font-weight: 600; padding-block: 0.45rem; }
+.lg__fields dd {
+  margin: 0;
+  padding-block: 0.45rem;
+  opacity: 0.82;
+  border-block-end: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+@media (min-width: 40rem) {
+  .lg__fields dt { border-block-end: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+}
+
+/* Tables ---------------------------------------------------------------- */
+.lg__scroll { overflow-x: auto; margin: 0 0 1.4em; }
+
+.lg__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  text-align: start;
+}
+.lg__table th,
+.lg__table td {
+  text-align: start;
+  padding: 0.6rem 0.9rem 0.6rem 0;
+  border-block-end: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  vertical-align: top;
+}
+.lg__table thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+:root[lang="ar"] .lg__table thead th { text-transform: none; letter-spacing: 0; }
+.lg__table tbody th { font-weight: 600; white-space: nowrap; }
+.lg__table td { opacity: 0.82; }
+
+/* Unfilled placeholders -------------------------------------------------
+   Deliberately loud. A missing registered company name in a privacy notice
+   should be impossible to read past, not a tasteful grey. */
+.lg__todo {
+  background: #ffe8a3;
+  color: #4a3200;
+  font-weight: 600;
+  padding: 0.05em 0.4em;
+  border-radius: 0.2em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lg__todo { background: #7a5c00; color: #ffeec2; }
+}
+
+/* Links ----------------------------------------------------------------- */
+.lg a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+.lg a:hover { text-decoration-thickness: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lg * { animation: none !important; transition: none !important; }
+}

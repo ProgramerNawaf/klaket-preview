@@ -1,4 +1,5 @@
 {
+  "landing": 25,
   "heroes": {
     "clap": {
       "root": "hero-clap",
@@ -328,12 +329,13 @@
     [
       "clapmosaic",
       "mess",
-      "lens",
+      "fly",
       "carousel",
       "reel",
       "The wall claps, the pile falls, the camera rolls",
       {
-        "companies": false
+        "companies": false,
+        "tone": "forest"
       }
     ]
   ]

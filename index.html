@@ -3,7 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script src="js/theme.js?v=119"></script>
+<!-- Every asset below is referenced relatively, so it resolves against the CURRENT URL's directory. That is
+     correct only while a route has one segment; a cold load of /t/<handle> or /app/p/<id>/script would ask for
+     /t/js/theme.js, get the SPA fallback's HTML, and die on "Unexpected token '<'" before window.MPH exists.
+     Internal navigation never hit it because app.js moves with pushState and never re-resolves these paths.
+     So the deploy root is pinned once, here, ahead of the first relative tag. The klaket.ai deploy injects its
+     own  above this; the guard leaves that one in place. -->
+<script>
+(function () {
+  if (document.querySelector('base')) return;                 // a deploy already said where it lives
+  var p = location.pathname;
+  // Everything before the first segment the app owns is the mount point. What follows is a route, not a
+  // directory, so it must not be treated as one. Mirrors the BASE rule in js/routes.js.
+  var m = /^(.*?)\/(?:app|login|signup|marketplace|t|invite)(?:\/|$)/.exec(p);
+  var root = (m ? m[1] : p.replace(/\/[^/]*$/, '')).replace(/\/+$/, '');
+  var b = document.createElement('base');
+  b.setAttribute('href', root + '/');
+  document.head.appendChild(b);
+})();
+</script>
+<script src="js/theme.js?v=219"></script>
 <title>Klaket | كلاكيت</title>
 <meta name="description" content="Klaket | كلاكيت: the whole crew in one conversation, from the first brief to shoot day.">
 <meta name="theme-color" content="#FBF5EC">
@@ -17,26 +36,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&family=IBM+Plex+Sans+Arabic:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=119">
-<link rel="stylesheet" href="css/platform.css?v=119">
-<link rel="stylesheet" href="css/styles.css?v=119">
+<link rel="stylesheet" href="css/app.css?v=219">
+<link rel="stylesheet" href="css/saud-face.css?v=219">
+<link rel="stylesheet" href="css/platform.css?v=219">
+<link rel="stylesheet" href="css/styles.css?v=219">
 <!-- per-module styles (a missing file is harmless) -->
-<link rel="stylesheet" href="css/views/script-breakdown.css?v=119">
-<link rel="stylesheet" href="css/views/shots-schedule-crew.css?v=119">
-<link rel="stylesheet" href="css/views/budget-callsheets.css?v=119">
-<link rel="stylesheet" href="css/views/overview.css?v=119">
-<link rel="stylesheet" href="css/views/treatment-storyboard.css?v=119">
-<link rel="stylesheet" href="css/views/deck.css?v=119">
-<link rel="stylesheet" href="css/views/calendar-locations.css?v=119">
-<link rel="stylesheet" href="css/views/shootday.css?v=119">
-<link rel="stylesheet" href="css/views/docs-ratecard.css?v=119">
-<link rel="stylesheet" href="css/views/brief.css?v=119">
-<link rel="stylesheet" href="css/views/concepts.css?v=119">
+<link rel="stylesheet" href="css/views/script-breakdown.css?v=219">
+<link rel="stylesheet" href="css/views/marketplace.css?v=219">
+<link rel="stylesheet" href="css/views/shots-schedule-crew.css?v=219">
+<link rel="stylesheet" href="css/views/budget-callsheets.css?v=219">
+<link rel="stylesheet" href="css/views/overview.css?v=219">
+<link rel="stylesheet" href="css/views/treatment-storyboard.css?v=219">
+<link rel="stylesheet" href="css/views/deck.css?v=219">
+<link rel="stylesheet" href="css/views/calendar-locations.css?v=219">
+<link rel="stylesheet" href="css/views/shootday.css?v=219">
+<link rel="stylesheet" href="css/views/docs-ratecard.css?v=219">
+<link rel="stylesheet" href="css/views/brief.css?v=219">
+<link rel="stylesheet" href="css/views/concepts.css?v=219">
+<link rel="stylesheet" href="css/views/saud2.css?v=219">
 <!-- the production flow: bubble pickers, chips, the new-production wizard, agent cards (every style) -->
-<link rel="stylesheet" href="css/flow.css?v=119">
+<link rel="stylesheet" href="css/flow.css?v=219">
 <!-- "Slate" style pack: depth and motion (html[data-style="slate"]) -->
-<link rel="stylesheet" href="css/slate.css?v=119">
-<link rel="stylesheet" href="css/filmset.css?v=119">
+<link rel="stylesheet" href="css/slate.css?v=219">
+<link rel="stylesheet" href="css/filmset.css?v=219">
 </head>
 <body>
 <div id="app"></div>
@@ -73,43 +95,59 @@
 
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.453.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-<script src="js/config.js?v=119"></script>
-<script src="js/core.js?v=119"></script>
-<script src="js/brand.js?v=119"></script>
-<script src="js/ui.js?v=119"></script>
-<script src="js/api.js?v=119"></script>
-<script src="js/art.js?v=119"></script>
-<script src="js/sketch.js?v=119"></script>
-<script src="js/illustrate.js?v=119"></script>
-<script src="js/importer.js?v=119"></script>
+<script src="js/config.js?v=219"></script>
+<script src="js/core.js?v=219"></script>
+<!-- Before app.js, which ends in a synchronous render(): the marketplace resolves city codes to names
+     in its load(), so a cold load straight to #marketplace crashed when this sat after the boot. -->
+<script src="js/cities.js?v=219"></script>
+<!-- the Arabic of the app, keyed by the English it replaces; must follow core.js, which creates MPH.AR -->
+<script src="js/i18n-ar.js?v=219"></script>
+<script src="js/brand.js?v=219"></script>
+<script src="js/saud-face.js?v=219"></script>
+<script src="js/ui.js?v=219"></script>
+<script src="js/api.js?v=219"></script>
+<script src="js/art.js?v=219"></script>
+<script src="js/sketch.js?v=219"></script>
+<script src="js/illustrate.js?v=219"></script>
+<script src="js/importer.js?v=219"></script>
 <!-- views: each file registers itself with MPH.view(id, {...}) -->
-<script src="js/views/home.js?v=119"></script>
-<script src="js/views/productions.js?v=119"></script>
-<script src="js/views/overview.js?v=119"></script>
-<script src="js/views/team.js?v=119"></script>
-<script src="js/views/account.js?v=119"></script>
-<script src="js/approve.js?v=119"></script>
-<script src="js/vendor/agent-native-host.js?v=119"></script>
-<script src="js/assistant.js?v=119"></script>
-<script src="js/filmset.js?v=119"></script>
-<script src="js/views/brief.js?v=119"></script>
-<script src="js/views/concepts.js?v=119"></script>
-<script src="js/views/script.js?v=119"></script>
-<script src="js/views/breakdown.js?v=119"></script>
-<script src="js/views/shotlist.js?v=119"></script>
-<script src="js/views/stripboard.js?v=119"></script>
-<script src="js/views/crew.js?v=119"></script>
-<script src="js/views/budget.js?v=119"></script>
-<script src="js/views/callsheets.js?v=119"></script>
-<script src="js/views/treatment_deck.js?v=119"></script>
-<script src="js/views/treatment.js?v=119"></script>
-<script src="js/views/storyboard.js?v=119"></script>
-<script src="js/views/calendar.js?v=119"></script>
-<script src="js/views/locations.js?v=119"></script>
-<script src="js/views/shootday.js?v=119"></script>
-<script src="js/views/docs.js?v=119"></script>
-<script src="js/views/deliverables.js?v=119"></script>
-<script src="js/flow.js?v=119"></script>
-<script src="js/app.js?v=119"></script>
+<script src="js/views/home.js?v=219"></script>
+<script src="js/views/productions.js?v=219"></script>
+<script src="js/views/overview.js?v=219"></script>
+<script src="js/views/team.js?v=219"></script>
+<script src="js/views/account.js?v=219"></script>
+<script src="js/approve.js?v=219"></script>
+<script src="js/vendor/agent-native-host.js?v=219"></script>
+<script src="js/assistant.js?v=219"></script>
+<script src="js/filmset.js?v=219"></script>
+<script src="js/views/brief.js?v=219"></script>
+<script src="js/views/concepts.js?v=219"></script>
+<script src="js/views/script.js?v=219"></script>
+<script src="js/views/breakdown.js?v=219"></script>
+<script src="js/views/marketplace.js?v=219"></script>
+<script src="js/views/talent.js?v=219"></script>
+<script src="js/views/rate-crew.js?v=219"></script>
+<script src="js/views/talent-home.js?v=219"></script>
+<script src="js/views/talent-me.js?v=219"></script>
+<script src="js/views/shotlist.js?v=219"></script>
+<script src="js/views/stripboard.js?v=219"></script>
+<script src="js/views/crew.js?v=219"></script>
+<script src="js/views/budget.js?v=219"></script>
+<script src="js/views/callsheets.js?v=219"></script>
+<script src="js/views/treatment_deck.js?v=219"></script>
+<script src="js/views/treatment.js?v=219"></script>
+<script src="js/views/cast.js?v=219"></script>
+<script src="js/views/storyboard.js?v=219"></script>
+<script src="js/views/calendar.js?v=219"></script>
+<script src="js/views/locations.js?v=219"></script>
+<script src="js/views/shootday.js?v=219"></script>
+<script src="js/views/docs.js?v=219"></script>
+<script src="js/views/deliverables.js?v=219"></script>
+<script src="js/flow.js?v=219"></script>
+<script src="js/routes.js?v=219"></script>
+<script src="js/app.js?v=219"></script>
+<script src="js/callsheet.js?v=219"></script>
+<!-- Saud redesign prototype: only mounts with ?saud=2, see docs/js/saud2.js -->
+<script src="js/saud2.js?v=219"></script>
 </body>
 </html>

@@ -9,15 +9,35 @@
   const esc = MPH.esc;
   const LABEL = { brief: 'brief', concepts: 'idea', script: 'script', treatment: 'treatment' };
 
-  async function people(ctx) {
+  async function stakeholders(ctx) {
     const { data } = await ctx.sb.from('production_stakeholders').select('*').eq('production_id', ctx.production.id);
-    return (data || []).filter((x) => x.side !== 'internal').sort((a, c) => (a.role !== 'approver') - (c.role !== 'approver'));
+    return data || [];
   }
+  const externalOf = (rows) => rows.filter((x) => x.side !== 'internal').sort((a, c) => (a.role !== 'approver') - (c.role !== 'approver'));
+  async function people(ctx) { return externalOf(await stakeholders(ctx)); }
+
+  /* the set of names/emails (lowercased, trimmed) that belong to the team, not the client: internal stakeholders
+     on file plus the acting user themselves. Used to stop "record on behalf" from quietly taking a team member's
+     own name as if it were the client's. */
+  function teamNames(ctx, rows) {
+    const names = new Set();
+    rows.filter((x) => x.side === 'internal').forEach((x) => { [x.name, x.email].forEach((v) => { if (v) names.add(v.trim().toLowerCase()); }); });
+    const me = ctx.session;
+    [me?.profile?.full_name, me?.profile?.email, me?.user?.email].forEach((v) => { if (v) names.add(v.trim().toLowerCase()); });
+    return names;
+  }
+  // the one check email() itself uses to decide between the recipient list and "Nobody to email yet" (below):
+  // someone outside the team with an email on file. Screens that offer "Email for approval" before the click
+  // reuse this so the button is disabled instead of opening a dialog that only then admits there's no one.
+  const emailable = (x) => x.side !== 'internal' && !!x.email;
+  function hasApprover(stakeholders) { return (stakeholders || []).some(emailable); }
 
   /* o: { type: 'brief' | 'concepts' | 'script' | 'treatment', id, title, ideas?: [{ id, title }], onDone } */
   async function onBehalf(ctx, o) {
     const { ui } = ctx;
-    const folks = await people(ctx);
+    const rows = await stakeholders(ctx);
+    const folks = externalOf(rows);
+    const teamNamed = teamNames(ctx, rows);
     const what = LABEL[o.type];
     const el = ctx.modal(ctx.frame({
       title: o.type === 'concepts' ? 'Record the client’s choice' : `Approve the ${what} on behalf of the client`,
@@ -28,9 +48,9 @@
         <div class="field"><label for="ob-who">Who approved it?</label>
           ${folks.length ? `<select id="ob-who" class="select">${folks.map((x) => `<option value="${esc(x.name || x.email)}">${esc(x.name || x.email)}${x.role === 'approver' ? ' · approver' : ''}</option>`).join('')}<option value="">Someone else…</option></select>` : ''}
           <input id="ob-name" class="input" dir="auto" maxlength="200" placeholder="The client person’s name" ${folks.length ? 'hidden' : ''}></div>
-        <div class="field"><label for="ob-note">${o.type === 'concepts' ? 'Their comment' : 'Their words, or how they approved'} <span class="faint">(optional)</span></label>
-          <textarea id="ob-note" class="textarea" rows="3" dir="auto" maxlength="2000" placeholder="${o.type === 'concepts' ? 'For example: keep the grandmother’s hands as the hero' : 'For example: approved on the call, 31 Oct'}"></textarea></div>
-        <p class="tiny muted">${ui.icon('info')} This counts as the client’s approval${o.type === 'script' ? ' and locks this version' : ''}. It records the client’s name, your name and the time.${o.type === 'concepts' ? ' The Script Agent starts writing from the chosen idea.' : o.type === 'script' ? ' The Treatment Agent starts writing the deck.' : ''}</p>
+        <div class="field"><label for="ob-note">${o.type === 'concepts' ? 'Their comment' : 'Their words, or how they approved'}</label>
+          <textarea id="ob-note" class="textarea" rows="3" dir="auto" maxlength="2000" placeholder="${o.type === 'concepts' ? 'For example: keep the grandmother’s hands as the hero — over a call, 31 Oct' : 'For example: approved on the call, 31 Oct'}"></textarea></div>
+        <p class="tiny muted">${ui.icon('info')} This counts as the client’s approval${o.type === 'script' ? ' and locks this version' : ''}. It records the client’s name, your name and the time, so say how you know — an email, a call, a WhatsApp message.${o.type === 'concepts' ? ' The Script Agent starts writing from the chosen idea.' : o.type === 'script' ? ' The Treatment Agent starts writing the deck.' : ''}</p>
         <div id="ob-err"></div>`,
       foot: `<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ob-go">${ui.icon('badge-check')}${o.type === 'concepts' ? 'Record the choice' : 'Approve on behalf'}</button>`,
     }));
@@ -38,12 +58,20 @@
     if (who) who.addEventListener('change', () => { name.hidden = who.value !== ''; if (!name.hidden) name.focus(); });
     const go = el.querySelector('#ob-go');
     go.addEventListener('click', async () => {
+      const usingFreeText = !who || who.value === '';
       const client = (who && who.value) || name.value.trim();
+      const note = el.querySelector('#ob-note').value.trim();
       const err = (m) => { el.querySelector('#ob-err').innerHTML = ui.errorBox(m); MPH.icons(); };
       if (!client) return err('Say which client person approved it.');
+      // the dropdown only ever offers people already on file as the client's own (not internal); a typed name
+      // has no such guarantee, so check it against the team before it is recorded as the client's decision
+      if (usingFreeText && teamNamed.has(client.toLowerCase())) {
+        return err('That name is on your own team, not the client’s. Enter the client person who actually decided, or add them under People first.');
+      }
+      if (!note) return err('Add how you know — an email, a call note, a WhatsApp message. Recording on someone’s behalf needs evidence, not just a name.');
       const concept = o.type === 'concepts' ? (el.querySelector('input[name="ob-idea"]:checked') || {}).value : null;
       go.disabled = true;
-      const { error } = await ctx.sb.rpc('approve_on_behalf', { p_type: o.type, p_id: o.id, p_client_name: client, p_note: el.querySelector('#ob-note').value.trim() || null, p_concept: concept || null });
+      const { error } = await ctx.sb.rpc('approve_on_behalf', { p_type: o.type, p_id: o.id, p_client_name: client, p_note: note, p_concept: concept || null });
       if (error) { go.disabled = false; return err(error.message); }
       ctx.closeOverlay();
       ctx.toast(o.type === 'concepts' ? `Recorded: ${client} chose the idea` : `Approved on behalf of ${client}`, 'badge-check');
@@ -55,7 +83,7 @@
   /* o: { type, id, title, note?: string } — signed links to the client's people (one per person; the approver decides) */
   async function email(ctx, o) {
     const { ui } = ctx;
-    const folks = (await people(ctx)).filter((x) => x.email);
+    const folks = (await people(ctx)).filter(emailable);
     const el = ctx.modal(ctx.frame({
       title: `Email the ${LABEL[o.type]} for approval`,
       sub: 'Each person gets their own link: no login, works once, expires in 7 days. Sending locks this version.',
@@ -81,5 +109,5 @@
   /* who decided, for a status line: "Approved by Reem Al-Harbi, recorded by Faisal · 31 Oct" */
   const decidedLine = (row) => !row || !row.decided_at ? '' : `${row.status === 'approved' ? 'Approved' : 'Changes requested'}${row.decided_by_name ? ` by ${esc(row.decided_by_name)}` : ''}${row.approved_via === 'on_behalf' ? ' (recorded on their behalf)' : row.approved_via === 'email' ? ' (by email)' : ''} · ${esc(MPH.date(row.decided_at, 'long'))}`;
 
-  MPH.approve = { onBehalf, email, decidedLine };
+  MPH.approve = { onBehalf, email, decidedLine, hasApprover };
 })();

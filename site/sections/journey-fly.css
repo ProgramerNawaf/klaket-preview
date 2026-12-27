@@ -65,9 +65,19 @@
 .jfly--3d .jfly__hold::before {
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline-start: 0;
   width: min(66%, 58rem);
   background: linear-gradient(90deg,
+    var(--bg) 0%,
+    color-mix(in srgb, var(--bg) 92%, transparent) 38%,
+    transparent 100%);
+}
+/* The ground follows the column to whichever side it is on: the box flips
+   itself because it is set from the inline start, but a gradient has no
+   logical direction, so the angle is turned round by hand. */
+[dir='rtl'] .jfly--3d .jfly__hold::before {
+  background: linear-gradient(270deg,
     var(--bg) 0%,
     color-mix(in srgb, var(--bg) 92%, transparent) 38%,
     transparent 100%);
@@ -82,12 +92,12 @@
    The same glowing line that traces the route in 3D, as the progress of the
    list. It is the one thing that ties the column to the world behind it. */
 .jfly__list { position: relative; }
-.jfly--3d .jfly__list { padding-left: 1.1rem; }
+.jfly--3d .jfly__list { padding-inline-start: 1.1rem; }
 .jfly--3d .jfly__list::before,
 .jfly--3d .jfly__list::after {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   width: 2px;
   border-radius: 2px;
@@ -270,15 +280,64 @@
 /* ------------------------------------------------------------------ phone
    The canvas gets simpler and quieter and the steps become the main event. */
 @media (max-width: 860px) {
-  .jfly--3d { --jfly-h: 640vh; }
-  .jfly--3d .jfly__sky.is-live { opacity: 0.72; }
+  /* Six and a half screens of pinned flythrough is a long time to hold a phone
+     still for a scene whose content, here, is the list of steps on top of it.
+     Under four covers the same six steps and keeps the camera moving. */
+  .jfly--3d { --jfly-h: 380vh; }
   .jfly--3d .jfly__col { max-width: none; }
-  .jfly--3d .jfly__hold::before {
-    inset: 0;
-    width: auto;
-    background: linear-gradient(color-mix(in srgb, var(--bg) 30%, transparent) 0%,
-                                color-mix(in srgb, var(--bg) 74%, transparent) 26%,
-                                color-mix(in srgb, var(--bg) 82%, transparent) 100%);
+
+  /* The set is shown, not implied. It used to render at 72 per cent under a
+     veil that reached 94 per cent, which left about four per cent of it
+     visible: the slate, the storyboard cards, the script and the reel all
+     arrived as a grey smudge behind the words. The two were stacked because
+     they were both in the middle of the screen - the only thing separating
+     them was how dark the veil was, and the veil had to win for the copy to
+     be legible.
+     They are separated by position instead. The camera pushes the subject up
+     (see the phone branch in the frame loop), the steps sit at the foot, and
+     the ground is only under the steps. Both are then at full strength. */
+  .jfly--3d .jfly__sky.is-live { opacity: 1; }
+  .jfly--3d .jfly__hold {
+    align-content: end;
+    padding-bottom: clamp(1.25rem, 4svh, 2.5rem);
+  }
+  /* The ground is tied to the dialog, not to a share of the screen. A
+     percentage cannot know where the panel starts: it moves with the step
+     that is open, with the language, and with how much of the screen the
+     browser's own chrome is taking at the time. Every percentage guessed low
+     on somebody's phone, and where it guessed low the set came through behind
+     the headline - the thing this ground exists to prevent.
+
+     So it hangs off the panel itself. Solid from the panel's first pixel
+     down, feathered over the 5rem above it, and full bleed: the panel is a
+     measure wide, the ground is the screen. Above the feather there is
+     nothing over the set at all, which is the other half of the point. */
+  /* The sky is position: fixed, and on iOS a fixed box is laid out against
+     the large viewport - the one with the browser's toolbars hidden - while
+     the sticky hold that carries the ground is 100svh, the small one. The
+     set was painting in the strip between the two, below the dialog, where
+     by definition nothing covers it: the band of moving background under the
+     list, on Safari and on Chrome, on every phone whose toolbars take a
+     different amount of room. No number tuned on one of them fixes another.
+
+     Cutting the sky to the same svh the ground is built on closes it at the
+     source rather than chasing it with margin. Its bottom edge lands under
+     the opaque ground, so nothing is seen to be cut, and svh is static -
+     nothing re-measures when a toolbar slides away. */
+  .jfly__sky { bottom: auto; height: 100vh; height: 100svh; }
+
+  .jfly--3d .jfly__hold::before { content: none; }
+  .jfly--3d .jfly__panel::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    left: 50%;
+    width: 100vw;
+    translate: -50% 0;
+    top: -5rem;
+    bottom: -5rem;
+    background: linear-gradient(to bottom, transparent 0, var(--bg) 5rem);
   }
   .jfly--3d .jfly__title { font-size: var(--t-xl); max-width: none; }
   .jfly--3d .jfly__ttl { font-size: var(--t-base); }
@@ -299,4 +358,10 @@
 @media (prefers-reduced-motion: reduce) {
   .jfly__fold { transition: none; }
   .jfly__body { transition: none; }
+}
+
+/* Full width already, so only the height is short of a comfortable tap. */
+@media (max-width: 860px) {
+  .jfly__btn { position: relative; }
+  .jfly__btn::after { content: ''; position: absolute; inset: -4px 0; }
 }

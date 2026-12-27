@@ -1,8 +1,9 @@
-/* Account: name, phone, password, appearance (Light / Dark / System), sign out. */
+/* Account: name, phone, password, talent profile, appearance (Light / Dark / System), sign out. */
 MPH.view('account', {
   render(ctx) {
     const { ui, esc } = ctx;
     const p = ctx.session.profile;
+    const ar = MPH.state.lang === 'ar';
     return `
       <div class="page" style="max-width:720px">
         ${ui.pageHead({ title: 'Account', sub: esc(ctx.session.user.email) })}
@@ -18,6 +19,12 @@ MPH.view('account', {
         ${ui.panel({ title: 'Workspaces', icon: 'building-2', body: `<div class="stack">
           ${ctx.session.orgs.map((o) => `<div class="row between"><span class="strong small">${esc(o.name)}</span>${ui.pill(o.role)}</div>`).join('') || '<p class="small muted">You’re not a member of a workspace yet.</p>'}
           <a class="btn btn-sm btn-ghost" href="#setup" style="align-self:flex-start">${ui.icon('plus')}Create another workspace</a>
+        </div>` })}
+        ${ui.panel({ title: ar ? 'ملف الموهبة' : 'Talent profile', icon: 'user-plus', body: `<div class="stack">
+          <p class="small muted">${ar
+            ? 'اعرض نفسك كطاقم أو ممثل حتى تجدك بيوت الإنتاج وتحجزك عبر كلاكيت — وإذا كان لديك ملف فعلاً، هذا يفتحه.'
+            : 'List yourself as crew or cast so production houses can find and book you through Klaket — if you already have a profile, this opens it.'}</p>
+          <a class="btn btn-sm btn-outline" href="#me" style="align-self:flex-start">${ui.icon('user-plus')}${ar ? 'ملفي كموهبة' : 'Join as crew or cast'}</a>
         </div>` })}
         ${ui.panel({ title: 'Appearance', icon: 'sun-moon', body: `<div class="stack">
           <div class="row between wrap"><span class="small">Theme</span>

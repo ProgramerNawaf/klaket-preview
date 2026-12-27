@@ -227,16 +227,35 @@
     MPH.icons(root);
   }
 
-  /* ------------------------------------------------------------ one "agent at work" card for every AI wait */
+  /* ------------------------------------------------------------ one "agent at work" card for every AI wait
+     The step list is a guide to what the agent is doing, not a record of what the production's data already
+     says — so it never claims a fact the data contradicts (the brief being "approved" when it's only been
+     reviewed internally), and whatever it can check cheaply (whether the reviewed brief even has a budget to
+     price against) it checks, instead of asserting a fixed script regardless of state. */
   const AGENT_STEPS = {
-    brief: { name: ['Brief Agent', 'وكيل البريف'], steps: [['Reading the source', 'يقرأ المصدر'], ['Finding the deliverables', 'يحدد التسليمات'], ['Checking budget and dates', 'يراجع الميزانية والمواعيد'], ['Spotting what’s missing', 'يرصد الناقص'], ['Writing suggestions for you', 'يكتب لك الاقتراحات']] },
-    concepts: { name: ['Creative Agent', 'الوكيل الإبداعي'], steps: [['Reading the approved brief', 'يقرأ البريف المعتمد'], ['Listening to the client’s words', 'يسمع كلام العميل'], ['Sketching three routes', 'يرسم ثلاث أفكار'], ['Pricing each idea against the budget', 'يسعّر كل فكرة مقابل الميزانية'], ['Polishing the pitch lines', 'يصقل جمل العرض']] },
+    brief: { name: ['Brief Agent', 'وكيل البريف'], typical: 90, steps: [['Reading the source', 'يقرأ المصدر'], ['Finding the deliverables', 'يحدد التسليمات'], ['Checking budget and dates', 'يراجع الميزانية والمواعيد'], ['Spotting what’s missing', 'يرصد الناقص'], ['Writing suggestions for you', 'يكتب لك الاقتراحات']] },
+    concepts: { name: ['Creative Agent', 'الوكيل الإبداعي'], typical: 150, steps: [['Reading the reviewed brief', 'يقرأ البريف المُراجَع'], ['Listening to the client’s words', 'يسمع كلام العميل'], ['Sketching three routes', 'يرسم ثلاث أفكار'], ['Pricing each idea against the budget', 'يسعّر كل فكرة مقابل الميزانية'], ['Polishing the pitch lines', 'يصقل جمل العرض']] },
   };
-  function agentCard(kind, callout) {
+  const DONE_MSG = { brief: ['The Brief Agent finished reading the source', 'وكيل البريف خلّص قراءة المصدر'], concepts: ['The Creative Agent finished writing the ideas', 'الوكيل الإبداعي خلّص كتابة الأفكار'] };
+  const hasVal = (v) => v != null && v !== '';
+  /* the Creative Agent writes from the reviewed brief and prices against whatever budget that reviewed
+     snapshot actually carries — which can be none. Checked once per card, not assumed. */
+  async function groundAgent(ctx, kind) {
+    if (kind !== 'concepts' || !ctx || !ctx.sb || !ctx.production) return {};
+    try {
+      const { data } = await ctx.sb.from('brief_reviews').select('snapshot').eq('production_id', ctx.production.id).order('version', { ascending: false }).limit(1).maybeSingle();
+      const f = (data && data.snapshot && data.snapshot.fields) || {};
+      return { noBudget: !hasVal(f.budget_min_sar) && !hasVal(f.budget_max_sar) };
+    } catch (ex) { return {}; } // unknown: say nothing rather than guess
+  }
+  function agentCard(kind, callout, ctx) {
     const def = AGENT_STEPS[kind];
     const key = `fl.agent.${kind}.${location.hash}`;
+    const notifyKey = `fl.agent.notify.${kind}`;
     let t0 = Number(sessionStorage.getItem(key)) || Date.now();
     try { sessionStorage.setItem(key, String(t0)); } catch (ex) { /* storage off */ }
+    let notify = true;
+    try { notify = sessionStorage.getItem(notifyKey) !== '0'; } catch (ex) { /* storage off */ }
     const card = document.createElement('div');
     card.className = 'fl-agent';
     card.setAttribute('role', 'status');
@@ -245,35 +264,73 @@
       <div class="fl-agent-body">
         <span class="fl-agent-name">${esc(L(...def.name))}</span>
         <ol class="fl-agent-steps">${def.steps.map((s) => `<li>${esc(L(...s))}</li>`).join('')}</ol>
+        <p class="tiny fl-agent-note" hidden></p>
+        ${MPH.ui.bar(0, 'fl-agent-bar')}
         <span class="tiny faint fl-agent-time"></span>
+        <label class="tiny fl-agent-notify"><input type="checkbox" ${notify ? 'checked' : ''}>${icon('bell')}${esc(L('Notify me when it’s done (while this tab stays open)', 'نبّهني لما يخلص (إذا بقيت هذه الصفحة مفتوحة)'))}</label>
       </div>`;
     callout.replaceWith(card);
+    const progress = card.querySelector('.fl-agent-bar');
+    progress.setAttribute('role', 'progressbar');
+    progress.setAttribute('aria-valuemin', '0');
+    progress.setAttribute('aria-valuemax', '100');
+    MPH.icons(card);
     const items = [...card.querySelectorAll('li')];
     const time = card.querySelector('.fl-agent-time');
+    const bar = progress.querySelector('span');
+    const note = card.querySelector('.fl-agent-note');
+    const checkbox = card.querySelector('.fl-agent-notify input');
+    checkbox.addEventListener('change', () => {
+      notify = checkbox.checked;
+      try { sessionStorage.setItem(notifyKey, notify ? '1' : '0'); } catch (ex) { /* storage off */ }
+    });
+    groundAgent(ctx, kind).then((g) => {
+      if (!card.isConnected || !g.noBudget) return;
+      note.hidden = false;
+      note.innerHTML = `${icon('circle-dashed')}${esc(L('No budget set in the reviewed brief — pricing will be an estimate.', 'لا توجد ميزانية في البريف المُراجَع — التسعير سيكون تقديريًا.'))}`;
+      MPH.icons(note);
+    });
+    const typical = def.typical;
     const tick = () => {
       if (!card.isConnected) return clearInterval(timer);
       const s = Math.round((Date.now() - t0) / 1000);
-      const at = Math.min(items.length - 1, Math.floor(s / 14));
+      const at = Math.min(items.length - 1, Math.floor((s / typical) * items.length));
       items.forEach((li, i) => { li.className = i < at ? 'done' : i === at ? 'now' : ''; });
+      const frac = Math.max(0.04, Math.min(0.96, s / typical));
+      bar.style.width = `${Math.round(frac * 100)}%`;
+      progress.setAttribute('aria-valuenow', String(Math.round(frac * 100)));
+      const left = Math.max(10, typical - s);
+      const eta = left >= 60 ? L(`ETA ~${Math.round(left / 60)} min`, `الوقت المتبقي ~${Math.round(left / 60)} د`) : L(`ETA ~${left}s`, `الوقت المتبقي ~${left} ث`);
       time.textContent = s < 240
-        ? L(`${s}s · this screen refreshes itself when it’s done`, `${s} ث · الشاشة تتحدّث وحدها لما يخلص`)
+        ? L(`${s}s · ${eta} · this screen refreshes itself when it’s done`, `${s} ث · ${eta} · الشاشة تتحدّث وحدها لما يخلص`)
         : L(`${Math.round(s / 60)} min · taking longer than usual. It keeps going; you can leave this page.`, `${Math.round(s / 60)} د · أطول من المعتاد. يكمل الشغل، وتقدر تطلع من الصفحة.`);
     };
     const timer = setInterval(tick, 1000);
     tick();
-    return () => { try { sessionStorage.removeItem(key); } catch (ex) { /* storage off */ } };
+    return { isNotifying: () => notify, cleanup: () => { try { sessionStorage.removeItem(key); } catch (ex) { /* storage off */ } } };
   }
-  /* while an agent is at work, re-read the screen every few seconds (never while someone is typing) */
+  /* while an agent is at work, re-read the screen every few seconds (never while someone is typing); if the
+     card this tab was watching is gone on the next real redraw (the job finished) and its own route hasn't
+     changed, say so — the one place in the app a finished agent job gets more than a silent refresh. */
   let poll = null;
+  let watching = null; // { kind, hash, isNotifying, cleanup }
   function watchAgent(root, ctx) {
     clearInterval(poll);
     const wait = root.querySelector('.callout.info .spin');
     const callout = wait && wait.closest('.callout');
-    if (!callout) return;
+    if (!callout) {
+      if (watching && watching.hash === location.hash) {
+        if (watching.isNotifying()) { const msg = DONE_MSG[watching.kind]; if (msg) ctx.toast(L(...msg), 'sparkles'); }
+        watching.cleanup();
+      }
+      watching = null;
+      return;
+    }
     const txt = callout.textContent;
     const kind = /Brief Agent/.test(txt) ? 'brief' : /Creative Agent/.test(txt) ? 'concepts' : '';
-    if (!kind) return;
-    agentCard(kind, callout);
+    if (!kind) { watching = null; return; }
+    const { isNotifying, cleanup } = agentCard(kind, callout, ctx);
+    watching = { kind, hash: location.hash, isNotifying, cleanup };
     poll = setInterval(() => {
       if (!root.isConnected) return clearInterval(poll);
       const ae = document.activeElement;

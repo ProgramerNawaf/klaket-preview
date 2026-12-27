@@ -1,4 +1,7 @@
-/* Treatment & Lookbook (#p.<id>.treatment): Pre-production, client-visible.
+/* Treatment (#p.<id>.treatment): Pre-production, client-visible.
+   The Lookbook used to be a second document beside this one; it merged in. A section now carries its own pictures
+   and the grade's colours, and a scene section lists the props and costumes that scene needs, so the director
+   reads one versioned document instead of managing two files.
    The director's treatment is a versioned document (treatments: one row per version, sections jsonb) that the client
    approves or sends back; the lookbook (lookbook_items) is a masonry of images, notes and colour swatches in free-text
    boards. Editors write the latest draft inline (autosaved); sent versions are locked so the client reviews exactly
@@ -31,10 +34,57 @@
   const safeHex = (c) => (HEX.test(String(c || '').trim()) ? String(c).trim().toUpperCase() : '#7FB2A6');
   const newId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9));
   const txt = (v, max = 20000) => { const s = String(v ?? '').trim(); return s ? s.slice(0, max) : ''; };
+  /* A section is no longer only words. The Lookbook merged into this document, so a section can also carry the
+     pictures that belong with it, the colours of the grade, and — on a scene — the props and costumes that scene
+     needs. Anything not recognised here is dropped on load, so every field the editor writes must be listed. */
+  const normStrings = (v) => (Array.isArray(v) ? v : []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, 60);
+  const normImages = (v) => (Array.isArray(v) ? v : [])
+    .filter((x) => x && x.path).map((x) => ({ path: String(x.path), caption: String(x.caption || '') })).slice(0, 24);
+  const normColors = (v) => (Array.isArray(v) ? v : [])
+    .filter((x) => x && /^#[0-9a-f]{6}$/i.test(String(x.hex || ''))).map((x) => ({ hex: String(x.hex).toLowerCase(), name: String(x.name || '') })).slice(0, 12);
+  const normScene = (v) => (v && (v.number != null || v.heading)
+    ? { number: v.number != null ? String(v.number) : '', heading: String(v.heading || '') } : null);
   const normSections = (list) => (Array.isArray(list) ? list : []).filter(Boolean)
-    .map((s) => ({ id: s.id ? String(s.id) : newId(), title: String(s.title || ''), body: String(s.body || '') }));
+    .map((s) => ({
+      id: s.id ? String(s.id) : newId(), title: String(s.title || ''), body: String(s.body || ''),
+      images: normImages(s.images), colors: normColors(s.colors),
+      scene: normScene(s.scene), props: normStrings(s.props), costumes: normStrings(s.costumes),
+    }));
   const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
   const docWords = (t) => t.sections.reduce((n, s) => n + words(s.body), 0);
+  /* What a section carries besides its words, since the Lookbook merged in. Read-only and editing share these,
+     so the director is looking at the document itself rather than a preview of it. */
+  const swatches = (s) => !(s.colors || []).length ? '' :
+    `<div class="tr-sw-row" role="list" aria-label="Colour references">${s.colors.map((c) => `
+      <span class="tr-sw" role="listitem" title="${esc(c.name || c.hex)}">
+        <i style="background:${esc(c.hex)}"></i><b class="num">${esc(c.hex.toUpperCase())}</b>${c.name ? `<span>${esc(c.name)}</span>` : ''}
+      </span>`).join('')}</div>`;
+
+  const plate = (d, im, editable, si, ii) => {
+    const url = d.urls[im.path];
+    return `<figure class="tr-plate">
+      ${url ? `<img src="${esc(url)}" alt="${esc(im.caption || '')}" loading="lazy" draggable="false">` : '<span class="tr-plate-gone"></span>'}
+      ${editable
+        ? `<input class="tr-plate-cap" data-tr-f="img-cap" data-si="${si}" data-ii="${ii}" value="${esc(im.caption || '')}" placeholder="Caption" maxlength="160" aria-label="Caption for picture ${ii + 1}">
+           <button class="btn btn-ghost btn-xs btn-icon tr-plate-del" data-tr="img-del" data-si="${si}" data-ii="${ii}" aria-label="Remove this picture" title="Remove">${MPH.ui.icon('x')}</button>`
+        : (im.caption ? `<figcaption>${esc(im.caption)}</figcaption>` : '')}
+    </figure>`;
+  };
+  const plates = (d, s, editable, si) => (!(s.images || []).length && !editable) ? '' :
+    `<div class="tr-plates">${(s.images || []).map((im, ii) => plate(d, im, editable, si, ii)).join('')}
+      ${editable ? `<label class="tr-plate-add" title="Add a picture to this section">${MPH.ui.icon('image-plus')}<span>Add a picture</span><input type="file" accept="image/*" data-tr-f="img-add" data-si="${si}" multiple hidden></label>` : ''}
+    </div>`;
+
+  /* A scene's props and costumes sit under the scene they belong to — the whole point of the merge: the director
+     reads the scene and sees what it needs, instead of a separate list for the whole film. */
+  const needs = (s) => {
+    const row = (label, icon, list) => !(list || []).length ? '' :
+      `<div class="tr-need"><span class="tr-need-k">${MPH.ui.icon(icon)}${label}</span>
+        <ul>${list.map((x) => `<li dir="auto">${esc(x)}</li>`).join('')}</ul></div>`;
+    const both = row('Props', 'package', s.props) + row('Costumes', 'shirt', s.costumes);
+    return both ? `<div class="tr-needs">${both}</div>` : '';
+  };
+
   const richText = (s) => String(s || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
     .map((p) => `<p class="tr-p" dir="auto">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
   const itemOrder = (a, b) => ((a.sort || 0) - (b.sort || 0)) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
@@ -176,7 +226,8 @@
   const isEditable = (ctx, d, cur) => canWrite(ctx) && cur && cur === latestOf(d) && cur.status === 'draft';
   const shownOf = (ctx, d) => (ctx.isClient ? latestOf(d) : currentOf(ctx, d));
   const tabOf = (ctx, d) => {
-    if (ctx.state.trTab === 'look') return 'look';
+    // the Lookbook merged into the document: an old 'look' choice now opens the treatment itself
+    if (ctx.state.trTab === 'look') ctx.state.trTab = 'doc';
     const cur = d && shownOf(ctx, d);
     return cur && cur.deck && ctx.state.trTab !== 'doc' ? 'deck' : 'doc';
   };
@@ -204,7 +255,7 @@
       <div class="tabs tr-tabs" role="tablist">
         ${cur && cur.deck ? `<button role="tab" aria-selected="${tab === 'deck'}" class="${tab === 'deck' ? 'on' : ''}" data-tr-tab="deck">${ui.icon('presentation')}Deck<span class="count">${MPH.trDeck.frameKeys(cur.deck).length}</span></button>` : ''}
         <button role="tab" aria-selected="${tab === 'doc'}" class="${tab === 'doc' ? 'on' : ''}" data-tr-tab="doc">${ui.icon('file-text')}Treatment${cur ? `<span class="count">v${esc(cur.version)}</span>` : ''}</button>
-        <button role="tab" aria-selected="${tab === 'look'}" class="${tab === 'look' ? 'on' : ''}" data-tr-tab="look">${ui.icon('gallery-vertical-end')}Lookbook<span class="count">${d.items.length}</span></button>
+
       </div>`;
   }
 
@@ -233,6 +284,7 @@
           </div>
         </header>
         <textarea class="tr-sec-body" data-tr-f="sec-body" dir="auto" rows="3" placeholder="Write this section. Concrete pictures work better than adjectives." aria-label="${esc(s.title || 'Section ' + (i + 1))}">${esc(s.body)}</textarea>
+        ${swatches(s)}${plates(d, s, true, i)}${needs(s)}
       </section>` : `
       <section class="tr-sec" data-sec="${esc(s.id)}" id="tr-s-${esc(s.id)}" style="animation-delay:${Math.min(i, 8) * 40}ms">
         <header class="tr-sec-head">
@@ -241,6 +293,7 @@
           <span class="tr-sec-n num">${pad(i + 1)}</span>
         </header>
         ${richText(s.body) || '<p class="tr-p faint">Nothing written here yet.</p>'}
+        ${swatches(s)}${plates(d, s, false, i)}${needs(s)}
       </section>`).join('');
     return `
       <article class="tr-paper ${editable ? 'is-edit' : ''}" aria-label="Treatment version ${esc(t.version)}">
@@ -298,12 +351,14 @@
       ? `<div class="seg tr-vers" role="group" aria-label="Version">${d.versions.slice().reverse().map((v) => `
           <button class="${v === cur ? 'on' : ''}" data-tr-ver="${v.version}" aria-pressed="${v === cur}" title="v${v.version} · ${esc((STATUS[v.status] || STATUS.draft).label)}">v${esc(v.version)}<span class="tr-vdot k-${esc(v.status)}"></span></button>`).join('')}</div>`
       : `<span class="tr-vbadge num">v${esc(cur.version)}</span>`;
+    // there is no client to send to or to approve on behalf of until the production names one
+    const hasClient = MPH.hasClient(ctx.production);
     let actions = '';
     if (!isLatest) actions = `<button class="btn btn-sm btn-outline" data-tr-ver="${latest.version}">${ui.icon('arrow-right')}Open the latest, v${esc(latest.version)}</button>`;
     else if (editor) {
       actions = '';
-      if (cur.status === 'draft') actions += `<button class="btn btn-sm btn-ghost" data-tr="new-version" title="The Treatment Agent writes a new version from the latest script">${ui.icon('sparkles')}New version</button><button class="btn btn-sm btn-primary" data-tr="send">${ui.icon('send')}Send to client</button>`;
-      if (['draft', 'sent'].includes(cur.status) && ctx.canSeeInternal) actions += `<button class="btn btn-sm btn-outline" data-tr="behalf">${ui.icon('badge-check')}Approve on behalf of the client</button>`;
+      if (cur.status === 'draft') actions += `<button class="btn btn-sm btn-ghost" data-tr="new-version" title="The Treatment Agent writes a new version from the latest script">${ui.icon('sparkles')}New version</button>${hasClient ? `<button class="btn btn-sm btn-primary" data-tr="send">${ui.icon('send')}Send to client</button>` : ''}`;
+      if (['draft', 'sent'].includes(cur.status) && ctx.canSeeInternal && hasClient) actions += `<button class="btn btn-sm btn-outline" data-tr="behalf">${ui.icon('badge-check')}Approve on behalf of the client</button>`;
       else if (cur.status === 'changes_requested') actions += `<button class="btn btn-sm btn-primary" data-tr="new-version">${ui.icon('file-pen-line')}Start v${esc(cur.version + 1)} from these notes</button>`;
       else actions += `<button class="btn btn-sm btn-outline" data-tr="new-version">${ui.icon('sparkles')}New version</button>`;
     }
@@ -328,13 +383,15 @@
     if (!canWrite(ctx)) {
       return ui.panel({ body: ui.empty('gallery-vertical-end', 'No treatment yet', 'The director’s treatment appears here once the client has approved the script.') });
     }
-    const busy = !!d.job;
+    const failed = d.job && d.job.status === 'failed';
+    const busy = !!d.job && !failed;
     const approved = d.script && d.script.status === 'approved';
     const action = busy ? `<span class="small muted">${ui.spinner()} The Treatment Agent is writing the deck. It takes about 15 minutes.</span>`
+      : failed ? `<span class="small" style="color:var(--danger)">${ui.icon('triangle-alert')}${esc(d.job.last_error || 'The Treatment Agent failed.')}</span><button class="btn btn-outline btn-sm" data-tr="deck-write">${ui.icon('rotate-ccw')}Try again</button>`
       : approved ? `<button class="btn btn-primary" data-tr="deck-write">${ui.icon('sparkles')}Run Treatment Agent</button><span class="tiny faint">From script v${esc(d.script.version)}, approved by the client.</span>`
       : d.script ? `<a class="btn btn-primary" href="#p.${esc(pid)}.script">${ui.icon('file-check')}Approve the script first</a><button class="btn btn-ghost btn-sm" data-tr="deck-write">Write it from the draft anyway</button>`
       : `<a class="btn btn-primary" href="#p.${esc(pid)}.script">${ui.icon('file-text')}Add the script first</a><span class="tiny faint">The treatment is written from the script.</span>`;
-    const waitNote = !busy && d.script && !approved ? needsApproval(ctx, d) : '';
+    const waitNote = !busy && !failed && d.script && !approved ? needsApproval(ctx, d) : '';
     return `
       ${waitNote}
       <div class="tr-start">
@@ -448,6 +505,9 @@
   function agentHtml(ctx, d) {
     const { ui } = ctx;
     if (ctx.isClient || !canWrite(ctx)) return '';
+    if (d.job && d.job.status === 'failed') {
+      return `<div class="callout danger">${ui.icon('triangle-alert')}<span class="small grow"><span class="strong">The Treatment Agent failed.</span> ${esc(d.job.last_error || '')}</span><button class="btn btn-sm btn-outline" data-tr="deck-write">${ui.icon('rotate-ccw')}Try again</button></div>`;
+    }
     if (d.job) {
       const waiting = d.job.status === 'waiting';
       return `<div class="callout ${waiting ? 'market' : 'info'}">${waiting ? ui.icon('clock') : ui.spinner()}<div class="grow stack tight"><span class="strong">${d.job.input && d.job.input.mode === 'frames' ? 'Painting the frames again…' : 'The Treatment Agent is writing the deck from the script…'}</span>
@@ -472,13 +532,12 @@
     const shared = d.versions.some((v) => v.status !== 'draft');
     const head = ui.pageHead({
       eyebrow: 'Story · Client-visible',
-      title: ctx.t('Treatment & Lookbook'),
-      sub: cur ? `${esc(cur.title || p.title)} · ${plural(d.versions.length, 'version')} · ${plural(d.items.length, 'lookbook item')}` : 'The director’s vision for the film, and the pictures behind it. The Treatment Agent writes it from the approved script; then the client approves it.',
+      title: ctx.t('Treatment'),
+      sub: cur ? `${MPH.bdi(cur.title || p.title)} · ${plural(d.versions.length, 'version')} · ${plural((cur.sections || []).length, 'section')}` : 'The director’s vision for the film, and the pictures behind it. The Treatment Agent writes it from the approved script; then the client approves it.',
       actions: (cur || d.items.length) ? `<button class="btn btn-sm btn-outline" data-tr="present">${ui.icon('presentation')}Present</button>` : '',
     });
     let body;
-    if (tab === 'look') body = lookbookHtml(ctx, d, shared);
-    else if (!cur) body = startHtml(ctx, d);
+    if (!cur) body = startHtml(ctx, d);
     else if (tab === 'deck') body = `${barHtml(ctx, d, cur)}${deckHtml(ctx, d, cur)}`;
     else {
       const editable = isEditable(ctx, d, cur);
@@ -494,7 +553,7 @@
     const cur = latestOf(d);
     if (!cur) {
       return `<div class="page tr-page">
-        ${ui.pageHead({ eyebrow: 'Story', title: ctx.t('Treatment & Lookbook'), sub: esc(p.title) })}
+        ${ui.pageHead({ eyebrow: 'Story', title: ctx.t('Treatment'), sub: esc(p.title) })}
         ${ui.panel({ body: ui.empty('gallery-vertical-end', 'No treatment shared yet', preview
           ? 'Your client sees the treatment and lookbook here once you send a version. Drafts never appear in this view.'
           : 'Your production team will share the director’s treatment here. You’ll be able to approve it or ask for changes.') })}
@@ -528,7 +587,7 @@
         })}
         ${decision}
         ${tabsHtml(ctx, d, cur)}
-        ${tab === 'look' ? lookbookHtml(ctx, d, true) : tab === 'deck' ? deckHtml(ctx, d, cur) : `<div class="tr-layout">${outlineHtml(ctx, cur, false)}${paperHtml(ctx, d, cur, false)}</div>`}
+        ${tab === 'deck' ? deckHtml(ctx, d, cur) : `<div class="tr-layout">${outlineHtml(ctx, cur, false)}${paperHtml(ctx, d, cur, false)}</div>`}
       </div>`;
   }
 
@@ -589,7 +648,7 @@
       }
     }
     if (!slides.length) return ctx.toast('Write the treatment or add to the lookbook first', 'presentation');
-    MPH.trShow({ title: p.title, sub: t ? `Treatment v${t.version}` : 'Lookbook', slides, start: startAt === 'look' ? lookStart : (startAt | 0) });
+    MPH.trShow({ title: p.title, sub: t ? `Treatment v${t.version}` : 'Treatment', slides, start: startAt | 0 });
   }
 
   /* ------------------------------------------------------------ autosave for the draft being edited */
@@ -607,7 +666,10 @@
       if (!dirty || !doc) return chain;
       dirty = false;
       const target = doc;
-      const payload = { title: txt(target.title, 300) || null, sections: target.sections.map((s) => ({ id: s.id, title: s.title, body: s.body })) };
+      const payload = { title: txt(target.title, 300) || null, sections: target.sections.map((s) => ({
+        id: s.id, title: s.title, body: s.body,
+        images: s.images || [], colors: s.colors || [], scene: s.scene || null, props: s.props || [], costumes: s.costumes || [],
+      })) };
       ind('saving');
       chain = chain.then(async () => {
         const { error } = await ctx.sb.from('treatments').update(payload).eq('id', target.id);
@@ -660,13 +722,18 @@
       if (!ctx.isClient) {
         const ai = versions.filter((v) => v.source === 'ai').map((v) => v.id);
         const [f, j, sc] = await Promise.all([
-          ai.length ? ctx.sb.from('treatment_frames').select('id, treatment_id, key, status, error, prompt').in('treatment_id', ai) : { data: [] },
-          ctx.sb.from('agent_jobs').select('id, status, last_error, input, created_at').eq('production_id', pid).eq('agent', 'treatment').in('status', ['queued', 'running', 'waiting']).order('created_at', { ascending: false }).limit(1),
+          ai.length ? ctx.sb.from('treatment_frames').select('id, treatment_id, key, status, error, prompt, updated_at').in('treatment_id', ai) : { data: [] },
+          ctx.sb.from('agent_jobs').select('id, status, last_error, input, created_at').eq('production_id', pid).eq('agent', 'treatment').in('status', ['queued', 'running', 'waiting', 'failed']).order('created_at', { ascending: false }).limit(1),
           ctx.sb.from('scripts').select('id, version, status').eq('production_id', pid).order('version', { ascending: false }).limit(1),
         ]);
         frames = f.data || []; job = (j.data || [])[0] || null; script = (sc.data || [])[0] || null;
       }
-      const paths = [...items.filter((i) => i.kind === 'image').map((i) => i.image_path), ...versions.flatMap((v) => Object.values(v.frame_images || {}))];
+      const paths = [
+        // a section's own pictures, now the lookbook has merged into the document
+        ...versions.flatMap((v) => (v.sections || []).flatMap((x) => (x.images || []).map((im) => im.path))),
+        ...items.filter((i) => i.kind === 'image').map((i) => i.image_path),
+        ...versions.flatMap((v) => Object.values(v.frame_images || {})),
+      ].filter(Boolean);
       const urls = await ctx.api.mediaUrls([...new Set(paths)]);
       return { versions, items, urls, frames, job, script };
     },
@@ -764,7 +831,7 @@
         const tooBig = files.filter((f) => f.size > 25 * 1024 * 1024);
         if (tooBig.length) return ctx.toastError(new Error(`${tooBig[0].name} is over 25 MB. Export a smaller version and try again.`));
         const board = boardNow();
-        ctx.state.trTab = 'look';
+        ctx.state.trTab = 'doc';
         repaint();
         let grid = root.querySelector('.tr-masonry');
         if (!grid) {
@@ -899,7 +966,7 @@
         }
         if (!(b = t.closest('[data-tr]')) || b.disabled) return;
         const act = b.dataset.tr;
-        if (act === 'present') { await saver.flush(); return present(ctx, d, tabOf(ctx, d) === 'look' ? 'look' : 0); }
+        if (act === 'present') { await saver.flush(); return present(ctx, d, 0); }
         if (act === 'deck-pdf') {
           const t0 = shownOf(ctx, d);
           try { MPH.trDeck.print(t0.deck, { ...deckOpts(ctx, d, t0), editable: false }, `${ctx.production.title} · Treatment v${t0.version}`); } catch (ex) { ctx.toastError(ex); }
@@ -947,6 +1014,16 @@
           structural();
           return ctx.toast(`Removed ${s.title ? '“' + s.title + '”' : 'the section'}`, 'trash-2');
         }
+        if (act === 'img-del') {
+          const doc = editDoc(); const i = secIndex(b); if (!doc || i < 0) return;
+          const s = doc.sections[i]; const ii = Number(b.dataset.ii);
+          const im = (s.images || [])[ii]; if (!im) return;
+          s.images.splice(ii, 1);
+          structural();
+          /* the file itself stays in storage: an earlier version of this treatment may still be showing it, and
+             a sent version must keep looking exactly as the client saw it. */
+          return ctx.toast('Picture removed', 'trash-2');
+        }
         if (act === 'board-new') {
           const el = ctx.modal(ctx.frame({
             title: 'New board', sub: 'Group lookbook items by theme',
@@ -986,7 +1063,11 @@
         else {
           const i = secIndex(el); if (i < 0) return;
           const s = doc.sections[i];
-          if (f === 'sec-title') {
+          if (f === 'img-cap') {
+            // a picture's caption: same autosave as any other field, no re-render (it would steal the caret)
+            const ii = Number(el.dataset.ii);
+            if (s.images && s.images[ii]) s.images[ii].caption = el.value.slice(0, 160);
+          } else if (f === 'sec-title') {
             s.title = el.value.slice(0, 120);
             const ol = root.querySelector(`[data-tr-ol-t="${CSS.escape(s.id)}"]`); if (ol) ol.textContent = s.title || 'Untitled section';
             const ic = el.closest('.tr-sec').querySelector('.tr-sec-ic'); if (ic && ic.dataset.icon !== secIcon(s.title)) { ic.dataset.icon = secIcon(s.title); ic.innerHTML = ui.icon(secIcon(s.title)); MPH.icons(); }
@@ -1011,8 +1092,31 @@
       });
 
       /* ---------- the Treatment Agent's deck: write, write again, repaint or replace a frame */
-      const busyDeck = () => d.job || (d.frames || []).some((f) => f.status === 'pending' || f.status === 'running');
-      if (!ctx.isClient && busyDeck()) setTimeout(() => { if (location.hash.startsWith(`#p.${pid}.treatment`) && document.body.contains(root) && !saver.dirty) ctx.reload(); }, 8000);
+      /* Waiting for the agent to finish painting.
+       *
+       * "Busy" has to mean WORKING, not merely unfinished. A run that dies — the picture service refusing, a
+       * function timing out — leaves its frames on 'pending' for ever, and the old test (any frame pending or
+       * running) was therefore true for ever too: the page reloaded itself every eight seconds, indefinitely,
+       * throwing the reader back to the top of the document each time. Desert Drive had 25 frames pending for
+       * six hours doing exactly that.
+       *
+       * So a frame counts as busy only while something is still happening to it. Nothing changing for ten
+       * minutes means the run is over, however the rows were left, and the page stops asking. */
+      const WORKING_MS = 10 * 60 * 1000;
+      const lively = (at) => !!at && (Date.now() - new Date(at).getTime()) < WORKING_MS;
+      const busyDeck = () => (d.job && d.job.status !== 'failed' && lively(d.job.created_at))
+        || (d.frames || []).some((f) => (f.status === 'pending' || f.status === 'running') && lively(f.updated_at));
+
+      if (!ctx.isClient && busyDeck()) {
+        setTimeout(() => {
+          if (!location.hash.startsWith(`#p.${pid}.treatment`) || !document.body.contains(root) || saver.dirty) return;
+          // Keep the reader where they were: the repaint is for the pictures, not for the scroll position.
+          // The app scrolls an inner .content element, not the window, so the window's scrollY is always 0.
+          const box = root.closest('.content') || document.scrollingElement;
+          const y = box ? box.scrollTop : 0;
+          Promise.resolve(ctx.reload()).then(() => requestAnimationFrame(() => { if (box) box.scrollTop = y; }));
+        }, 8000);
+      }
       const writeDeck = async (btn, instruction) => {
         if (btn) { btn.disabled = true; btn.innerHTML = `${ui.spinner()}Starting…`; }
         try {
@@ -1079,11 +1183,48 @@
         if (canWrite(ctx)) openRepaint(b.dataset.dkKey);
       });
 
+      /* Pictures a director drops into a section. They live in the client folder with the treatment's own
+         frames, because a section's pictures are part of what gets sent. Uploads run one at a time so a slow
+         connection reports the file that actually failed rather than a silent partial batch. */
+      const addSectionImages = async (secEl, files) => {
+        const t0 = currentOf(ctx, d);
+        if (!isEditable(ctx, d, t0)) return;
+        const pics = files.filter((f) => /^image\//.test(f.type));
+        const skipped = files.length - pics.length;
+        if (skipped) ctx.toast(`${skipped} file${skipped === 1 ? '' : 's'} skipped — pictures only`, 'image-off');
+        if (!pics.length) return;
+        const doc = editDoc(); const i = secIndex(secEl);
+        if (!doc || i < 0) return;
+        const id = doc.sections[i].id;
+        let added = 0;
+        for (const f of pics) {
+          try {
+            const path = await ctx.api.uploadMedia(pid, f, 'client', `treatment/${t0.id}`);
+            // the document may have been redrawn mid-upload, so the section is found again by id, not by index
+            const live = editDoc(); const at = live ? live.sections.findIndex((x) => x.id === id) : -1;
+            if (at < 0) break;
+            (live.sections[at].images = live.sections[at].images || []).push({ path, caption: '' });
+            d.urls[path] = await ctx.api.mediaUrls([path]).then((u) => u[path]).catch(() => null);
+            added++;
+          } catch (ex) { ctx.toastError(ex); break; }
+        }
+        if (!added) return;
+        await saver.flush();
+        structural();
+        ctx.toast(`${added} picture${added === 1 ? '' : 's'} added`, 'image');
+      };
+
       /* ---------- files: picker, drop on the board */
       root.addEventListener('change', (e) => {
+        if (e.target.matches('[data-tr-f="img-add"]')) {
+          const files = [...e.target.files]; const secEl = e.target.closest('[data-sec]');
+          e.target.value = '';
+          if (files.length && secEl) addSectionImages(secEl, files);
+          return;
+        }
         if (e.target.matches('[data-dk-upload]')) { const f = e.target.files[0]; const key = e.target.dataset.dkUpload; e.target.value = ''; if (f) uploadFrame(key, f); return; }
         if (e.target.matches('[data-tr-file]')) { const files = [...e.target.files]; e.target.value = ''; uploadFiles(files); }
-        if (e.target.matches('[data-tr-moods]')) { const files = [...e.target.files]; e.target.value = ''; MPH.importer.moods(ctx, files, { onDone: () => { ctx.state.trTab = 'look'; ctx.reload(); } }); }
+        if (e.target.matches('[data-tr-moods]')) { const files = [...e.target.files]; e.target.value = ''; MPH.importer.moods(ctx, files, { onDone: () => { ctx.state.trTab = 'doc'; ctx.reload(); } }); }
       });
       let drag = null;
       const clearMarks = () => root.querySelectorAll('.tr-before, .tr-after').forEach((x) => x.classList.remove('tr-before', 'tr-after'));

@@ -217,7 +217,7 @@
         <p class="hc__lede">${H.lede}</p>
         <div class="hc__ctas">
           <a class="btn" href="${H.primary.href}">${H.primary.label}${ARROW}</a>
-          <a class="btn btn--ghost" href="${H.secondary.href}">${H.secondary.label}</a>
+          ${H.secondary ? `<a class="btn btn--ghost" href="${H.secondary.href}">${H.secondary.label}</a>` : ''}
         </div>
       </div>
 

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-tone="identity" data-audience="crew">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Klaket for crew and talent</title>
+<meta name="description" content="One profile for your craft, your reel, your credits and the dates you are free. Production houses find you by what you do, where you are and when you can work.">
+<link rel="canonical" href="https://klaket.ai/for-crew/">
+<link rel="alternate" hreflang="en" href="https://klaket.ai/for-crew/?lang=en">
+<link rel="alternate" hreflang="ar" href="https://klaket.ai/for-crew/?lang=ar">
+<link rel="alternate" hreflang="x-default" href="https://klaket.ai/for-crew/">
+<meta name="theme-color" content="#121212">
+<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../brand/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" sizes="180x180" href="../../brand/apple-touch-icon.png">
+<!-- Same first-paint rules as the production page: the tone is the brand, not
+     a preference, and the language is read before layout so the page does not
+     lay out the wrong way round and then jump. -->
+<script>try{var s=new URLSearchParams(location.search),e=document.documentElement;if(s.get('brand')==='mono')e.setAttribute('data-brand','mono');var l=s.get('lang')||localStorage.getItem('klaket.lang');if(l==='ar'){e.lang='ar';e.dir='rtl'}}catch(e){}</script>
+<meta property="og:title" content="Klaket for crew and talent">
+<meta property="og:description" content="One profile for your craft, your reel, your credits and the dates you are free. Production houses find you by what you do, where you are and when you can work.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Klaket">
+<meta property="og:url" content="https://klaket.ai/for-crew/">
+<meta property="og:locale" content="en">
+<meta property="og:locale:alternate" content="ar">
+<meta property="og:image" content="https://klaket.ai/brand/klaket-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Klaket: one continuous take, from brief to wrap.">
+<meta name="twitter:card" content="summary_large_image">
+
+<!-- The other side of the toggle, fetched while this page is being read, so
+     switching is a paint rather than a wait. -->
+<link rel="prefetch" href="../">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap">
+
+<link rel="stylesheet" href="../../site/core/tokens.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/base.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/nav.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/faq.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/audience.css?v=20261206f">
+
+<link rel="stylesheet" href="../../site/heroes/h5-mosaic.css?v=20261206f">
+<link rel="stylesheet" href="../../site/sections/value-mess.css?v=20261206f">
+<link rel="stylesheet" href="../../site/sections/journey-fly.css?v=20261206f">
+<link rel="stylesheet" href="../../site/sections/features-carousel.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/footer.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/analytics.css?v=20261206f">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="island" data-dock="top" aria-label="Main"></nav>
+
+<main id="main">
+  <!-- The hero is the production page's hero, unchanged: one promise, made to
+       both sides. Only its button differs, and that comes from the crew tree
+       in data.js rather than from anything here. -->
+  <section class="hero-mosaic" id="top" data-clap="scroll" data-cta="primary" data-section="hero"></section>
+
+  <!-- The toggle, in the same place on both pages. Two links, no script: it
+       works before anything has loaded and it still works if nothing does. -->
+  <nav class="aud" id="start" aria-label="Who you are">
+    <div class="aud__set">
+      <a class="aud__opt" data-aud="production" href="../#start">Production house</a>
+      <a class="aud__opt" data-aud="crew" href="./#start" aria-current="page">Crew &amp; talent</a>
+    </div>
+  </nav>
+
+  <!-- The same three sections the production page runs, with the crew tree's
+       content in them, so the two sides of the toggle move identically and
+       only the argument changes. -->
+  <section class="vmess" id="value" data-section="value_mess"></section>
+  <section class="jfly" id="journey" data-section="journey"></section>
+  <section class="fcar section" id="features" data-section="features"></section>
+  <section class="faq section" id="faq" data-section="faq"></section>
+</main>
+
+<footer class="foot" data-section="footer"></footer>
+
+<script src="../../site/vendor/gsap.min.js?v=20261206f"></script>
+<script src="../../site/vendor/ScrollTrigger.min.js?v=20261206f"></script>
+<script src="../../site/vendor/lenis.min.js?v=20261206f"></script>
+<script src="../../site/core/data.js?v=20261206f"></script>
+<script src="../../site/core/ar.js?v=20261206f"></script>
+<script src="../../site/core/lang.js?v=20261206f"></script>
+<!-- After lang.js so the Arabic wins, before boot.js so the hrefs this brings
+     with it are rebased with all the others. -->
+<script src="../../site/core/audience.js?v=20261206f"></script>
+<script src="../../site/core/audience-swap.js?v=20261206f"></script>
+<script src="../../js/config.js?v=20261206f"></script>
+<script src="../../site/core/boot.js?v=20261206f"></script>
+<script src="../../site/core/analytics.js?v=20261206f"></script>
+<script src="../../site/core/nav.js?v=20261206f"></script>
+<script src="../../site/core/faq.js?v=20261206f"></script>
+
+<script src="../../site/heroes/h5-mosaic.js?v=20261206f"></script>
+<script src="../../site/sections/value-mess.js?v=20261206f"></script>
+<!-- Same lazy start as the production page: the flythrough is three quarters
+     of a megabyte of Three.js and the section it draws is four screens down,
+     so it begins a moment after load or as the journey comes within two
+     screens, whichever lands first. -->
+<script type="module">
+  const jfly = document.querySelector('.jfly');
+  /* *= and not $=: the assets carry a ?v= cache key, so the src no longer ENDS
+     with the file name. Matching on the end left this null and the flythrough
+     never loaded at all. */
+  const boot = document.querySelector('script[src*="core/boot.js"]');
+  if (jfly && boot) {
+    /* Carry the page's cache key onto the one module that is imported rather
+       than written in the markup, or it is the single file a returning browser
+       still answers from its own copy. */
+    const url = new URL('../sections/journey-fly.js' + new URL(boot.src).search, boot.src).href;
+    let started = false;
+    const go = () => { if (!started) { started = true; import(url); } };
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '200% 0px' });
+      io.observe(jfly);
+    }
+    addEventListener('load', () => setTimeout(go, 1200), { once: true });
+  }
+</script>
+<script src="../../site/sections/features-carousel.js?v=20261206f"></script>
+<script src="../../site/core/footer.js?v=20261206f"></script>
+</body>
+</html>

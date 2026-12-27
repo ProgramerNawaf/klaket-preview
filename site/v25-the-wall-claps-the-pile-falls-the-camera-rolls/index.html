@@ -1,16 +1,17 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-tone="forest">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Klaket, the production platform for film crews</title>
-<meta name="description" content="Klaket is the production platform for film crews. Brief, script breakdown, scheduling, call sheets and wrap, in one place the whole crew understands.">
+<title>Klaket, the media production platform</title>
+<meta name="description" content="Klaket is the media production platform for every project and everyone on the crew. Concepts, script, treatment, storyboards, budget, call sheets and approvals, from brief to approved deliverable.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
-<!-- The brand is set before the first paint, or the page flashes the other one. -->
-<script>try{var q=new URLSearchParams(location.search).get('brand');var b=q||localStorage.getItem('klaket.brand');if(b==='mono')document.documentElement.setAttribute('data-brand','mono')}catch(e){}</script>
-<meta property="og:title" content="Klaket, the production platform for film crews">
-<meta property="og:description" content="Klaket is the production platform for film crews. Brief, script breakdown, scheduling, call sheets and wrap, in one place the whole crew understands.">
+<!-- The brand and the language are set before the first paint, or the page
+     flashes the other brand and lays out the wrong way round before it jumps. -->
+<script>try{var s=new URLSearchParams(location.search),e=document.documentElement;var b=s.get('brand')||localStorage.getItem('klaket.brand');if(b==='mono')e.setAttribute('data-brand','mono');var l=s.get('lang')||localStorage.getItem('klaket.lang');if(l==='ar'){e.lang='ar';e.dir='rtl'}}catch(e){}</script>
+<meta property="og:title" content="Klaket, the media production platform">
+<meta property="og:description" content="Klaket is the media production platform for every project and everyone on the crew. Concepts, script, treatment, storyboards, budget, call sheets and approvals, from brief to approved deliverable.">
 <meta property="og:type" content="website">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +26,7 @@
 <link rel="stylesheet" href="../core/theme.css">
 <link rel="stylesheet" href="../heroes/h5-mosaic.css">
 <link rel="stylesheet" href="../sections/value-mess.css">
-<link rel="stylesheet" href="../sections/journey-lens.css">
+<link rel="stylesheet" href="../sections/journey-fly.css">
 <link rel="stylesheet" href="../sections/features-carousel.css">
 <link rel="stylesheet" href="../core/footer.css">
 </head>
@@ -37,7 +38,7 @@
 <main id="main">
   <section class="hero-mosaic" id="top" data-clap="scroll"></section>
   <section class="vmess" id="value"></section>
-  <section class="jlens" id="journey"></section>
+  <section class="jfly" id="journey"></section>
   <section class="fcar section" id="features"></section>
   <section class="faq section" id="faq"></section>
 </main>
@@ -48,6 +49,8 @@
 <script src="../vendor/ScrollTrigger.min.js"></script>
 <script src="../vendor/lenis.min.js"></script>
 <script src="../core/data.js"></script>
+<script src="../core/ar.js"></script>
+<script src="../core/lang.js"></script>
 <script src="../core/boot.js"></script>
 <script src="../core/nav.js"></script>
 <script src="../core/companies.js"></script>
@@ -55,7 +58,7 @@
 <script src="../core/theme.js"></script>
 <script src="../heroes/h5-mosaic.js"></script>
 <script src="../sections/value-mess.js"></script>
-<script src="../sections/journey-lens.js"></script>
+<script type="module" src="../sections/journey-fly.js"></script>
 <script src="../sections/features-carousel.js"></script>
 <script src="../core/footer.js"></script>
 </body>

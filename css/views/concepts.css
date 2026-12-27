@@ -1,10 +1,10 @@
 /* Concepts: three ideas side by side, each with its scorecard */
 .cc-bar { gap: 10px; align-items: center; }
 .cc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
-.cc-idea { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.cc-idea { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; display: flex; flex-direction: column; gap: 10px; container-type: inline-size; }
 .cc-idea.is-chosen { border-color: var(--primary); box-shadow: 0 0 0 2px var(--accent-soft); }
 .cc-idea.is-over { border-color: var(--danger-line, var(--line-2)); }
-.cc-idea-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cc-idea-head { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
 .cc-tier { display: inline-flex; align-items: center; gap: 5px; font: 500 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; padding: 5px 8px; border-radius: var(--radius-sm); background: var(--raised); color: var(--text-2); }
 .cc-tier svg.lucide { width: 13px; height: 13px; }
 .cc-bold { background: var(--accent-soft); color: var(--accent); }
@@ -101,5 +101,16 @@
 /* an idea nobody scored */
 .cc-unscored { display: flex; align-items: center; gap: 6px; margin: 0 0 auto; color: var(--muted); }
 .cc-unscored svg.lucide { width: 14px; height: 14px; flex: none; }
-/* the header holds a lot on a narrow card: let it wrap on its own line, tidily */
-.cc-idea-head { row-gap: 6px; }
+/* the header holds a lot on a narrow card — the tier, maybe "Recommended", maybe a stale/edit tag, Ask
+   Saud — and the three cards in a row are always the same width. Letting it wrap just made whichever one
+   happened to carry "Recommended" taller than its neighbours, so the titles under it no longer lined up.
+   Keep every item on one line; past this container width (the panel docked, say) "Ask Saud" drops to an
+   icon so the row keeps fitting instead of wrapping. */
+.cc-idea-head > :not(.spacer) { flex-shrink: 0; }
+.cc-saud-label { white-space: nowrap; }
+@container (max-width: 320px) { .cc-saud-label { display: none; } }
+
+/* budget/schedule shown as an estimate only, with nothing in the brief to ground it — a button so it can
+   open the assumptions chip in place, rather than an <a href="#…"> that the router mistook for a route */
+.cc-note-link { font: inherit; font-size: 11px; color: var(--accent); text-decoration: none; background: none; border: none; padding: 0; cursor: pointer; }
+.cc-note-link:hover { text-decoration: underline; }

@@ -1,0 +1,432 @@
+/* The audience toggle: two links dressed as one control.
+
+   Not a button and not a tab, because it is neither. Each side is a real page
+   with its own URL, so this has to be a pair of anchors: it works with no
+   JavaScript, it can be opened in a new tab, it can be linked to, and a reader
+   who lands on the wrong one can be sent the right link.
+
+   It sits at the top of the first section under the hero, which is where the
+   page stops being a promise and starts being an argument, and the argument
+   is different for each side. The hero above it is identical on both pages,
+   and both place this in the same spot, so a switch reads as the page changing
+   its mind rather than as a navigation. The links carry #start for the same
+   reason: the reader lands back on this control, not at the top again. */
+
+.aud {
+  /* Above the journey's sky. That canvas is position: fixed, full viewport,
+     and comes later in the markup, so once it lights it paints over anything
+     above it in the page — including this control, which sits directly on top
+     of it on a phone. One stacking level is all it needs; the sky itself is at
+     z-index 0 inside .jfly. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  padding-block: clamp(2rem, 6vh, 3.5rem) 0;
+  padding-inline: var(--gut);
+  scroll-margin-top: clamp(4.5rem, 12vh, 7rem);
+}
+
+.aud__set {
+  /* Driven by audience.js as this reaches the island, which is glass rather
+     than opaque and cannot hide a cream pill passing under it. 1 whenever the
+     bar is not in the way, so a page without an island never dims this. The
+     fade is quantised to 20 steps in JS, so the transition is what makes the
+     last step smooth rather than steppy. */
+  opacity: var(--aud-fade, 1);
+  transition: opacity 90ms linear;
+
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 1px 0 0 rgba(246, 235, 217, 0.08) inset;
+  max-width: 100%;
+}
+
+.aud__opt {
+  display: block;
+  padding: 0.62rem 1.1rem;
+  border-radius: var(--r-pill);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color var(--d-fast) var(--e-out), background-color var(--d-fast) var(--e-out);
+}
+
+/* aria-current is the state, so it is also the style. One selector, and the
+   markup cannot say one thing to a screen reader and another to the eye. */
+.aud__opt[aria-current='page'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+@media (hover: hover) {
+  .aud__opt:not([aria-current='page']):hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+  }
+}
+
+/* Under about 380px the two labels stop fitting side by side at a size worth
+   reading. They stack rather than shrink, because the choice is the point. */
+@media (max-width: 380px) {
+  .aud__set { flex-direction: column; align-items: stretch; width: 100%; border-radius: var(--r-lg); }
+  .aud__opt { text-align: center; }
+}
+
+/* ---- the same pair, docked in the island -------------------------------
+   The big one under the hero is on screen for 827px of a 14,875px page. Past
+   that the choice was unmakeable and nothing said which of the two pages you
+   were on, which is a poor thing to do to a reader who picked wrong: the whole
+   argument below the fork is addressed to somebody else.
+
+   So when the big pair leaves the screen the island grows this one, and hands
+   it back when you scroll up. It opens by width rather than by fading in
+   place, because the island is width:max-content and centred by a transform —
+   growing the content grows the pill symmetrically from the middle, which
+   reads as the control arriving rather than as something appearing on top of
+   the bar. The 0fr/1fr grid does that without a hard-coded width, so the
+   Arabic labels, which are not the same width as the English, need no second
+   number anywhere. */
+.island__aud {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition:
+    grid-template-columns var(--d) var(--e-out),
+    opacity var(--d-fast) linear,
+    margin-inline var(--d) var(--e-out);
+  opacity: 0;
+  margin-inline: 0;
+  flex: none;
+}
+.island__aud > * { overflow: hidden; min-width: 0; }
+.island__aud.is-on {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  margin-inline: 0.15rem;
+}
+
+/* On the bar this is chrome, not a section heading, so it is set at the size
+   the rest of the bar is set at rather than at the fork's. */
+.aud__set--dock {
+  /* Inside the bar, never behind it — the fade above does not apply. */
+  opacity: 1;
+  padding: 0.2rem;
+  gap: 0.15rem;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.aud__set--dock .aud__opt {
+  padding: 0.42rem 0.72rem;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--faint);
+}
+.aud__set--dock .aud__opt[aria-current='page'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+@media (hover: hover) {
+  .aud__set--dock .aud__opt:not([aria-current='page']):hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+  }
+}
+
+/* The five section links stand down while the pair is docked. They are in the
+   panel at every width, with their stills, so nothing is lost; and the bar
+   cannot hold five labels, two pairs and a call to action at 1100px. Who you
+   are is worth more of that room than five in-page jumps, and you never need
+   both at once. */
+@media (min-width: 1100px) {
+  /* They collapse, they do not vanish. This used to be `display: none`, with
+     an opacity transition above it that could never run — display is not an
+     animatable property, so the five links left in a single frame while the
+     pair beside them was still growing 0fr -> 1fr over 420ms. The bar
+     re-laid-out around a hole that opened instantly and closed slowly, which
+     is the overlap: for the length of the grow, the two controls were
+     fighting over the same room and the whole bar shifted twice.
+
+     Now both sides run the same 0fr/1fr grid on the same duration and the
+     same curve, so one hands its width to the other in one continuous
+     movement. The links keep their own flex layout inside the wrapper, which
+     is why the wrapper exists at all. */
+  .island .island__linksw {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    transition:
+      grid-template-columns var(--d) var(--e-out),
+      opacity var(--d-fast) linear;
+  }
+  .island .island__linksw > * { overflow: hidden; min-width: 0; }
+
+  .island.has-aud .island__linksw {
+    grid-template-columns: 0fr;
+    opacity: 0;
+    /* Collapsed is closed: nothing in here should still take a tab stop or a
+       click once it has no width. */
+    pointer-events: none;
+  }
+  .island.has-aud .island__linksw a { visibility: hidden; }
+}
+
+/* A phone cannot hold four controls on one line, and measuring it says so
+   plainly: at 390px the bar wanted 508px against the 370 it has, and the shell
+   clips rather than scrolls, so the call to action was being cut in half.
+
+   Of the four, this is the one that can move. Menu is the navigation, the
+   language pair is the one thing on the bar that cannot be shortened without
+   defeating it, and the call to action is what the page is for. So the pair
+   takes a line of its own, inside the same island, rather than being shortened
+   into "Production / Crew" (which loses مواهب, and with it half of who the
+   page is addressed to) or hidden behind the menu (which would make knowing
+   which page you are on cost a tap).
+
+   Done by wrapping the bar rather than by moving the element, so there is no
+   DOM to keep in step with a breakpoint, and it costs one row only while the
+   pair is actually docked. */
+@media (max-width: 720px) {
+  .island.has-aud .island__bar { flex-wrap: wrap; row-gap: 0.35rem; }
+  .island.has-aud .island__aud {
+    order: 1;
+    flex-basis: 100%;
+    justify-items: center;
+    margin-inline: 0;
+  }
+  .aud__set--dock .aud__opt { padding: 0.46rem 0.8rem; }
+  /* Thumbs, not cursors: the same 44pt hit area the bar's other controls get. */
+  .aud__set--dock .aud__opt { position: relative; }
+  .aud__set--dock .aud__opt::after { content: ''; position: absolute; inset: -9px -4px; }
+}
+
+/* Reduced motion: it still arrives and still leaves, it just does not slide. */
+@media (prefers-reduced-motion: reduce) {
+  .island__aud { transition: opacity var(--d-fast) linear; }
+}
+
+/* ===========================================================================
+   The switch, as one move instead of two pages.
+   ===========================================================================
+   The fork is two documents on purpose — see audience.js for why rebuilding a
+   pinned flythrough mid-scroll is the one thing this page must never do — and
+   until now the cost of that was a hard navigation: white, reload, land. The
+   control the reader just pressed blinked out and came back.
+
+   A cross-document view transition keeps the promise of two pages while
+   paying for it like one. The island and the toggle are the same furniture on
+   both sides, so they are named and simply persist; the page under them is
+   what changes, and it changes differently depending on who is arriving.
+
+   Progressive to the last line: `@view-transition` is ignored by a browser
+   that does not do this, and the navigation is the plain one it always was. */
+@view-transition { navigation: auto; }
+
+/* The two things that do NOT change across the fork keep their identity, so
+   the browser morphs them in place rather than cross-fading one into a copy
+   of itself. The toggle especially: it is the thing under the reader's finger
+   at the moment of the switch, and a control that flickers when pressed reads
+   as a control that did not work. */
+/* Named once, below, with the swap's other names — this used to declare a
+   second name here and a third further down, and the last one won. */
+
+/* Two names, not one, because there are two of these. dock() clones the pair
+   into the island, so `.aud__set` matches both the original under the hero and
+   the copy on the bar — and two rendered elements claiming one
+   view-transition-name aborts the whole transition, silently. Distinct names
+   mean each morphs to its own counterpart, and the pair that is off screen at
+   either end simply has nothing to morph to, which is correct. */
+.aud__set { view-transition-name: klaket-aud; }
+.aud__set--dock { view-transition-name: klaket-aud-dock; }
+
+/* The default pair, for any navigation that is not the fork. */
+::view-transition-old(root) { animation: kl-fade-out 160ms var(--e-in-out) both; }
+::view-transition-new(root) { animation: kl-fade-in 260ms var(--e-out) both; }
+
+@keyframes kl-fade-out { to { opacity: 0 } }
+@keyframes kl-fade-in { from { opacity: 0 } }
+
+/* ---------------------------------------------------------------------------
+   Arriving as a production house: the slate snaps.
+
+   The production page's whole argument is orchestration — a board, a schedule,
+   a thing that starts on a mark. So the switch is mechanical and on the beat:
+   the old page is held still and the new one is wiped down over it from the
+   top edge, the way a clapperboard closes. No drift, no float. It is a cut.
+   --------------------------------------------------------------------------- */
+html:active-view-transition-type(to-production)::view-transition-old(root) {
+  /* Held, not faded: a cut is a replacement, and dimming the outgoing frame
+     would make it a dissolve. */
+  animation: kl-hold 300ms linear both;
+}
+html:active-view-transition-type(to-production)::view-transition-new(root) {
+  animation: kl-slate 300ms cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes kl-hold { to { opacity: 1 } }
+@keyframes kl-slate {
+  from { clip-path: inset(0 0 100% 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+
+/* ---------------------------------------------------------------------------
+   Arriving as crew or talent: the reel lifts.
+
+   The other side is one person's argument — your name, your reel, your days.
+   Nothing about it is mechanical, so nothing here snaps. The old page settles
+   a few pixels and dims; the new one rises into its place and comes up to
+   size, the way a card is lifted out of a pile rather than stamped onto one.
+   --------------------------------------------------------------------------- */
+html:active-view-transition-type(to-crew)::view-transition-old(root) {
+  animation: kl-settle 220ms var(--e-in-out) both;
+}
+html:active-view-transition-type(to-crew)::view-transition-new(root) {
+  animation: kl-lift 420ms var(--e-out) both;
+}
+@keyframes kl-settle {
+  to { opacity: 0; transform: translateY(10px) scale(.994); }
+}
+@keyframes kl-lift {
+  from { opacity: 0; transform: translateY(26px) scale(.986); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Both sides: the named furniture crosses over without being animated by the
+   root's keyframes, so the island and the toggle hold still while the page
+   behind them changes. */
+::view-transition-group(klaket-island),
+::view-transition-group(klaket-aud),
+::view-transition-group(klaket-aud-dock) { animation-duration: 240ms; }
+
+/* Nothing moves for a reader who asked for that. The navigation still happens;
+   it simply happens instantly, which is what it did before any of this. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Fully faded means out of the way, not merely unseen. */
+.aud.is-faded { pointer-events: none; }
+
+/* ---------------------------------------------------------------------------
+   The in-place audience swap: style A, crossfade + rise.
+
+   DONE WITH VIEW TRANSITIONS, and the first cut was not — which is the whole
+   story. It faded each [data-section] to opacity 0, swapped, then rose the new
+   copy back. But a section carries its own BACKGROUND: value_mess resolves to
+   teal, so fading the section to transparent showed the page's black through
+   it. The result was fade-to-black, half a second of nothing while the swap
+   and ScrollTrigger.refresh() ran, then fade-up. A crossfade that passes
+   through black is not a crossfade.
+
+   A view transition snapshots the old frame and the new one and overlaps them,
+   so there is never a frame with neither. Giving each section its own name
+   keeps the per-block stagger the design asks for, because each pair can be
+   animated on its own delay.
+
+   The island, the toggle and the hero are named too, but deliberately NOT
+   animated: they do not change, and the reader is using them to make the
+   change. Naming them is what keeps them out of the root snapshot, which would
+   otherwise cross-fade the whole page including the control under the cursor.
+   --------------------------------------------------------------------------- */
+
+/* Held still. */
+.island            { view-transition-name: kl-island; }
+[data-section="hero"] { view-transition-name: kl-hero; }
+
+/* Crossfaded, in reading order. */
+[data-section="value_mess"] { view-transition-name: kl-s1; }
+[data-section="journey"]    { view-transition-name: kl-s2; }
+[data-section="features"]   { view-transition-name: kl-s3; }
+[data-section="faq"]        { view-transition-name: kl-s4; }
+[data-section="footer"]     { view-transition-name: kl-s5; }
+
+/* Held still, and "still" needs saying carefully.
+
+   The first attempt put `animation: none` on BOTH the old and the new
+   snapshot. Neither then animates — so neither fades, and both sit at full
+   opacity stacked on each other. The navbar painted twice: "Production house"
+   from one frame and "Crew & talent" from the other, overlapping into a smear,
+   with the logo reduced to dots underneath.
+
+   Un-animated is not hidden. To hold an element still through a transition the
+   OLD frame has to go away immediately and the NEW one be there from the
+   first frame — no crossfade between two near-identical pictures, which is all
+   a crossfade of the navbar could ever be.
+
+   Not scoped to the 'aud' type on purpose: these three should never animate in
+   any transition on this page, and :active-view-transition-type() is new
+   enough that depending on it to prevent a visible fault is a bad trade. */
+::view-transition-group(kl-island),
+::view-transition-group(klaket-aud),
+::view-transition-group(klaket-aud-dock),
+::view-transition-group(kl-hero) {
+  animation-duration: 0s;
+}
+::view-transition-old(kl-island),
+::view-transition-old(klaket-aud),
+::view-transition-old(klaket-aud-dock),
+::view-transition-old(kl-hero) {
+  animation: none;
+  opacity: 0;                 /* gone on frame one, so nothing double-paints */
+}
+::view-transition-new(kl-island),
+::view-transition-new(klaket-aud),
+::view-transition-new(klaket-aud-dock),
+::view-transition-new(kl-hero) {
+  animation: none;
+  opacity: 1;                 /* and the new one is simply already there */
+}
+
+/* Out is quick and carries no information; in is slower and does. They OVERLAP
+   — the new frame starts rising while the old one is still clearing, which is
+   what removes the gap the first version had. */
+::view-transition-old(kl-s1), ::view-transition-old(kl-s2),
+::view-transition-old(kl-s3), ::view-transition-old(kl-s4),
+::view-transition-old(kl-s5) {
+  animation: kl-aud-out .17s ease-in both;
+}
+::view-transition-new(kl-s1), ::view-transition-new(kl-s2),
+::view-transition-new(kl-s3), ::view-transition-new(kl-s4),
+::view-transition-new(kl-s5) {
+  animation: kl-aud-in .38s cubic-bezier(.2, .8, .2, 1) both;
+}
+/* 45ms a block, reading order. The first starts immediately so nothing waits. */
+::view-transition-new(kl-s2) { animation-delay: .045s; }
+::view-transition-new(kl-s3) { animation-delay: .09s; }
+::view-transition-new(kl-s4) { animation-delay: .135s; }
+::view-transition-new(kl-s5) { animation-delay: .18s; }
+
+@keyframes kl-aud-out {
+  from { opacity: 1; transform: none; filter: none; }
+  to   { opacity: 0; transform: translateY(-6px); filter: blur(3px); }
+}
+@keyframes kl-aud-in {
+  from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+/* The fallback, for a browser with no view transitions. One class on the
+   content, and the two halves still overlap rather than queue. */
+.aud-swapping [data-section]:not([data-section="hero"]) {
+  animation: kl-aud-in .38s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*),
+  .aud-swapping [data-section] { animation: none !important; }
+}
+.aud-in {
+  animation: aud-rise .38s cubic-bezier(.2, .8, .2, 1) both;
+  animation-delay: var(--aud-delay, 0ms);
+}
+@keyframes aud-rise {
+  from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+}

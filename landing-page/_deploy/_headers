@@ -1,0 +1,38 @@
+# Cloudflare Pages reads this file. No Content-Security-Policy here on purpose:
+# the pages carry inline <script> (the brand and language are set before the
+# first paint) and inline <style>, and GSAP writes inline style attributes on
+# everything it animates, so a correct policy needs 'unsafe-inline' for both
+# script-src and style-src and is worth little. If one is wanted, add it as
+# Content-Security-Policy-Report-Only first, with a report endpoint, and watch
+# it for a week before enforcing. The origins it would have to allow are:
+#   fonts.googleapis.com, fonts.gstatic.com (the four brand families)
+#   *.posthog.com, eu.i.posthog.com (analytics, script + connect)
+#   ynoiedyobvsrvuoaggqu.supabase.co (the demo form's insert)
+# Everything under /site is checked again a minute after it was fetched.
+#
+# The vendored libraries deserve a week - they are the big files and they
+# never change without changing their name - but _headers has no way to
+# exclude a path from a rule, and Cloudflare applies every rule that matches:
+# a /site/vendor/* rule on top of this one produced one header with both
+# values in it, "max-age=604800, public, max-age=60", which is nobody's
+# intention. They would have to live outside /site to be treated differently,
+# and a 304 on a file the edge already holds is a few bytes. One rule.
+# The default
+# was four hours, which meant a deploy did not reach anyone who had already
+# visited until four hours later, the reviewer included. These files are small
+# and they carry ETags, so the check is a 304 and a few bytes, and the edge
+# still serves them from its own cache.
+/site/*
+  Cache-Control: public, max-age=60, must-revalidate
+
+/js/*
+  Cache-Control: public, max-age=60, must-revalidate
+
+/brand/*
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

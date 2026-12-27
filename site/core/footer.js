@@ -58,7 +58,7 @@
       <div class="foot__screen" data-reveal="scale">
         <h2 class="foot__cta-title">${D.footer.cta}</h2>
         <p class="foot__cta-sub">${D.footer.ctaSub}</p>
-        <a class="btn" href="${D.hero.primary.href}">${D.hero.primary.label}
+        <a class="btn" data-cta="footer" href="${D.hero.primary.href}">${D.hero.primary.label}
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
       </div>
@@ -71,13 +71,13 @@
       <div class="foot__plate wrap">
         <div class="foot__grid">
           <div class="foot__brand-cell">
-            <a class="foot__brand" href="#top">${KL.mark(26, '')}<span>KLAKET</span></a>
-            <p class="foot__tag">The production platform for film crews.</p>
+            <a class="foot__brand" href="#top" aria-label="Klaket, home">${KL.wordmark(120, 'Klaket — كلاكيت')}</a>
+            <p class="foot__tag">${D.footer.tag}</p>
           </div>
           ${D.footer.columns.map((c) => `
             <nav class="foot__col" aria-label="${c.title}">
               <h3>${c.title}</h3>
-              <ul>${c.links.map(([t, h]) => `<li><a href="${h}">${t}</a></li>`).join('')}</ul>
+              <ul>${c.links.map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).join('')}</ul>
             </nav>`).join('')}
         </div>
         <div class="foot__legal">

@@ -1,0 +1,336 @@
+/* The one-screen sign-up, with the crew pass beside it.
+
+   Template 5 of the ten one-screen studies, approved 15 December 2026. The
+   four questions are on one page rather than four, each a card that is locked,
+   active, or done; the pass on the right builds itself as the answers arrive.
+
+   Colours come from tokens.css, not from the prototype's hexes — the study was
+   drawn against Klaket's palette but hard-coded it, and a second copy of
+   #1f6b64 is a second thing to change. The pass's cream and the band's teal
+   are the only literals, because the pass is a printed object: it does not
+   follow the page's theme any more than a real lanyard card would.
+
+   Everything is logical-property based, so Arabic mirrors without a second
+   stylesheet. Two things deliberately do NOT mirror: the email field and the
+   code boxes, which stay LTR because an address and a six-digit code are read
+   left to right in both languages. */
+
+.jp {
+  --jp-teal: #1f6b64;
+  --jp-teal-lit: #6cc3b7;
+  --jp-amber: #f0b25e;
+  --jp-cream: #f6ebd9;
+  --jp-red: #ff9d94;
+  --jp-card: var(--surface, #181818);
+  --jp-line: var(--line, #2c2c2c);
+
+  width: min(1000px, 100%);
+  margin: 0 auto;
+  padding: clamp(5.5rem, 12vw, 8rem) var(--gut, 1.25rem) clamp(4rem, 10vw, 6rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 30px;
+  align-items: start;
+  position: relative;
+}
+
+.jp__head { grid-column: 1 / -1; margin-block-end: 0.5rem; }
+.jp__head h1 { font-size: clamp(1.75rem, 4.5vw, 2.5rem); line-height: 1.1; margin: 0 0 0.4rem; text-wrap: balance; }
+.jp__head p { margin: 0; color: var(--muted); font-size: 0.9375rem; max-width: 46ch; }
+
+.jp__blocks { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* The four cards ---------------------------------------------------------
+   One card, three states. `locked` is dimmed and header-only; `active` opens
+   its body; `done` collapses to a summary line with a way back in. */
+.jp__blk {
+  background: var(--jp-card);
+  border: 1px solid var(--jp-line);
+  border-radius: 18px;
+  padding: 16px 18px;
+  transition: opacity .35s, filter .35s, border-color .3s;
+}
+.jp__blk[data-state="locked"] { opacity: .38; filter: saturate(.3); }
+.jp__blk[data-state="active"] {
+  border-color: var(--jp-teal-lit);
+  box-shadow: 0 10px 40px -18px rgba(108, 195, 183, .5);
+}
+.jp__blk[data-state="locked"] .jp__body,
+.jp__blk[data-state="done"] .jp__body { display: none; }
+.jp__blk[data-state="active"] .jp__body { display: block; animation: jp-rise .45s cubic-bezier(.2, .9, .3, 1.2); }
+
+.jp__ask { display: flex; align-items: center; gap: 12px; }
+.jp__emoji, .jp__em, .jp__tce, .jp__face, .jp__chip, .jp__winem, .jp__conf, .jp__bstat {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body), sans-serif;
+}
+.jp__chip { font-family: var(--body), "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.jp__em { font-size: 26px; line-height: 1; flex: none; }
+.jp__blk[data-state="active"] .jp__em { animation: jp-bob 1.6s ease-in-out infinite; }
+.jp__tx b { display: block; font-family: var(--display); font-size: 1.125rem; line-height: 1.25; }
+.jp__tx span { font-size: 0.8125rem; color: var(--muted); }
+.jp__body { margin-block-start: 14px; }
+
+.jp__sum { display: none; align-items: center; gap: 10px; margin-block-start: 10px; font-size: 0.875rem; }
+.jp__blk[data-state="done"] .jp__sum { display: flex; animation: jp-pop .4s; }
+.jp__sum .jp__edit {
+  margin-inline-start: auto; border: 0; background: none; cursor: pointer;
+  color: var(--jp-teal-lit); font: inherit; font-size: 0.8125rem; text-decoration: underline;
+}
+
+/* Fields ---------------------------------------------------------------- */
+.jp__f { margin-block-end: 14px; }
+.jp__f > label, .jp__lbl { display: block; font-size: 0.875rem; margin-block-end: 6px; }
+.jp__hint { font-size: 0.8125rem; color: var(--muted); }
+
+.jp__w { position: relative; }
+.jp__inp {
+  width: 100%; height: 48px; font-size: 16px; box-sizing: border-box;
+  padding-inline: 14px; padding-inline-end: 40px;
+  border-radius: 12px; border: 1.5px solid var(--line-2, #3a3a3a);
+  background: var(--bg-deep, #141414); color: inherit;
+}
+.jp__inp:focus { outline: none; border-color: var(--jp-teal-lit); }
+.jp__w .jp__ok {
+  position: absolute; inset-inline-end: 12px; top: 50%;
+  transform: translateY(-50%) scale(0); font-size: 18px; pointer-events: none;
+  transition: transform .3s cubic-bezier(.3, 1.8, .5, 1);
+}
+.jp__w[data-valid="1"] .jp__ok { transform: translateY(-50%) scale(1); }
+
+/* The +966 prefix sits inside the field, so the number reads as one thing. */
+.jp__w .jp__pre {
+  position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); font-size: 15px; pointer-events: none;
+}
+.jp__w--pre .jp__inp { padding-inline-start: 92px; }
+.jp__w .jp__suf {
+  position: absolute; inset-inline-end: 40px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); font-size: 0.8125rem; pointer-events: none;
+}
+.jp__w--suf .jp__inp { padding-inline-end: 96px; }
+
+/* An address and a code read left to right in Arabic too. */
+.jp__inp[type="email"], .jp__otp { direction: ltr; }
+:root[dir="rtl"] .jp__inp[type="email"] { text-align: right; }
+
+.jp__err { font-size: 0.8125rem; color: var(--jp-red); margin-block-start: 6px; }
+.jp__err:empty { display: none; }
+
+/* Google ---------------------------------------------------------------- */
+.jp__google {
+  width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  border-radius: 12px; border: 1.5px solid var(--line-2, #3a3a3a);
+  background: var(--paper, #fff); color: #1d1d1d; font: inherit; font-weight: 600; cursor: pointer;
+}
+.jp__google:hover { filter: brightness(.96); }
+.jp__or { text-align: center; color: var(--muted); font-size: 0.8125rem; margin-block: 12px; }
+
+/* The code box ---------------------------------------------------------- */
+.jp__otpw {
+  margin-block-start: 14px; padding: 12px; border-radius: 14px;
+  background: rgba(108, 195, 183, .07); border: 1px dashed rgba(108, 195, 183, .4);
+  animation: jp-rise .4s;
+}
+.jp__otpw p { margin: 0 0 10px; font-size: 0.875rem; }
+.jp__otp { display: flex; gap: 7px; }
+.jp__otp input {
+  width: 44px; height: 52px; text-align: center; font-family: var(--mono); font-size: 22px; font-weight: 600;
+  border-radius: 10px; border: 1.5px solid var(--line-2, #3a3a3a);
+  background: var(--bg-deep, #141414); color: inherit;
+}
+.jp__otp input:focus { outline: none; border-color: var(--jp-teal-lit); }
+.jp__otp[data-bad="1"] input { border-color: var(--jp-red); }
+.jp__links { display: flex; gap: 14px; margin-block-start: 10px; font-size: 0.8125rem; flex-wrap: wrap; }
+.jp__links button { border: 0; background: none; color: var(--jp-teal-lit); font: inherit; text-decoration: underline; cursor: pointer; }
+.jp__links button[disabled] { color: var(--muted); text-decoration: none; cursor: default; }
+
+/* Type cards ------------------------------------------------------------ */
+.jp__types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.jp__tc {
+  border-radius: 16px; border: 1.5px solid var(--line-2, #3a3a3a);
+  background: var(--bg-deep, #141414); color: inherit; cursor: pointer;
+  padding: 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  font: inherit; transition: transform .2s, border-color .2s;
+}
+.jp__tc .jp__tce { font-size: 38px; transition: transform .3s; }
+.jp__tc:hover { transform: translateY(-3px); }
+.jp__tc:hover .jp__tce { transform: rotate(-8deg) scale(1.1); }
+.jp__tc b { font-size: 1rem; }
+.jp__tc span { font-size: 0.78125rem; color: var(--muted); }
+.jp__tc[aria-pressed="true"] { border-color: var(--jp-teal-lit); background: rgba(31, 107, 100, .25); }
+.jp__tc[aria-pressed="true"] .jp__tce { animation: jp-jump .5s; }
+
+/* Chips ----------------------------------------------------------------- */
+.jp__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* A chip is a checkbox wearing a pill, so it has to answer two questions at a
+   glance: can I press this, and did I. The first cut answered neither — a
+   hairline border on a transparent ground, which read as decoration, and a
+   selected state that differed only by a slightly greener fill.
+
+   So: a real surface to sit on, a border that exists, and a selected state
+   that changes THREE things at once — fill, border and a tick that appears
+   where the text was not. Colour alone is never the signal; somebody who
+   cannot separate teal from grey still sees the tick. */
+.jp__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;                 /* a real touch target, not 38 */
+  padding-inline: 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  border: 1px solid var(--line-2, #3a3a3a);
+  background: var(--bg-deep, #141414);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1;
+  transition: background .18s, border-color .18s, transform .12s;
+}
+.jp__chip:hover { border-color: color-mix(in srgb, var(--jp-teal-lit) 55%, transparent); }
+.jp__chip:active { transform: scale(.97); }
+
+/* The emoji is its own element rather than part of the label, so flexbox
+   decides which side it sits on. Inline it was a neutral character next to
+   Arabic, and the bidi algorithm put it wherever the surrounding run pushed
+   it — which is why the Arabic chips had emoji on the wrong side of some
+   words and the right side of others. */
+.jp__chipe { font-size: 1.125rem; line-height: 1; flex: none; }
+
+.jp__chip[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--jp-teal) 38%, var(--bg-deep, #141414));
+  border-color: var(--jp-teal-lit);
+  font-weight: 600;
+  animation: jp-pop .3s;
+}
+/* The third signal. ::after rather than markup, so the label never reflows. */
+.jp__chip[aria-pressed="true"]::after {
+  content: "✓";
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--jp-teal-lit);
+}
+
+/* Enough of a hint that the group is multi-select before anything is pressed. */
+.jp__chips[data-multi="1"] { padding-block-start: 2px; }
+
+/* Consent + submit ------------------------------------------------------ */
+.jp__consent { display: flex; align-items: flex-start; gap: 10px; font-size: 0.875rem; margin-block-end: 14px; }
+.jp__consent input { width: 20px; height: 20px; margin-block-start: 2px; flex: none; accent-color: var(--jp-teal); }
+/* These two have to read as links: they are the only way to the documents
+   somebody is being asked to accept, and consent to an unread document is
+   worth less than consent to one that was merely offered. */
+.jp__consent a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
+.jp__consent a:hover { text-decoration-thickness: 2px; }
+
+.jp__go {
+  width: 100%; min-height: 52px; border-radius: 14px; border: 0; cursor: pointer;
+  background: var(--primary); color: var(--on-primary);
+  font: inherit; font-weight: 600; font-size: 1rem;
+}
+.jp__go:hover { filter: brightness(1.08); }
+.jp__go[disabled] { opacity: .6; cursor: default; }
+
+.jp__msg { font-size: 0.875rem; margin-block-start: 10px; }
+.jp__msg[data-bad="1"] { color: var(--jp-red); }
+
+/* THE PASS ---------------------------------------------------------------
+   A printed object hanging from a lanyard, so it keeps its own cream and
+   teal in either theme, sways when idle and jigs whenever its content
+   changes. The transform origin is up on the lanyard, not the card, or it
+   pivots around its own middle like a compass needle. */
+.jp__side { position: sticky; top: 120px; display: flex; flex-direction: column; align-items: center; }
+.jp__lanyard { width: 4px; height: 70px; background: linear-gradient(var(--jp-teal-lit), var(--jp-teal)); }
+
+.jp__pass {
+  width: 100%; border-radius: 20px; overflow: hidden;
+  background: var(--jp-cream); color: #1d1d1d;
+  box-shadow: 0 30px 50px -25px #000;
+  transform-origin: 50% -70px;
+  animation: jp-sway 4s ease-in-out infinite;
+}
+.jp__pass[data-jig="1"] { animation: jp-jig .7s; }
+
+.jp__band {
+  height: 64px; display: flex; align-items: center; justify-content: space-between; padding-inline: 16px;
+  background: var(--jp-teal); color: #fff;
+  font-family: var(--mono); font-weight: 700; font-size: 0.8125rem; letter-spacing: 1px;
+  transition: background .4s;
+}
+/* Deeper than the prototype's #b07a2a, which gave white 13px bold text only
+   3.71:1 — under the 4.5 a bold face that small still needs. This reads
+   5.79, which puts the production band in the same legibility range as the
+   teal one at 6.28, so both bands keep white on colour rather than one of
+   them switching to dark ink and breaking the pair. */
+.jp[data-type="production"] .jp__band { background: #8a5c1c; }
+
+.jp__face {
+  width: 86px; height: 86px; border-radius: 50%; background: #fff;
+  border: 4px solid var(--jp-cream); margin: -34px auto 0;
+  display: grid; place-items: center; font-size: 42px;
+}
+.jp__bd { padding: 10px 18px 18px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.jp__bname { font-family: var(--display); font-size: 1.375rem; font-weight: 800; }
+.jp__brole, .jp__bmail { font-size: 0.8125rem; color: #6d6253; overflow-wrap: anywhere; }
+.jp__bmail { direction: ltr; }
+.jp__bstat {
+  margin-block-start: 8px; padding: 8px; border-radius: 10px; background: #eadcc2;
+  font-family: var(--mono); font-weight: 600; font-size: 0.75rem;
+}
+/* The mono face carries no Arabic, so the fallback arrives with the wrong
+   metrics and the status reads as spaced-out letters. Arabic gets the body
+   face here; the band above keeps mono because its words stay Latin. */
+:root[lang="ar"] .jp__bstat { font-family: var(--body), sans-serif; font-size: 0.8125rem; }
+.jp__barcode {
+  height: 26px; margin-block-start: 8px;
+  background: repeating-linear-gradient(90deg, #1d1d1d 0 2px, transparent 2px 5px, #1d1d1d 5px 6px, transparent 6px 9px);
+}
+
+/* The finish ------------------------------------------------------------ */
+.jp__win {
+  position: fixed; inset: 0; z-index: 60; display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  text-align: center; padding: 24px; background: rgba(14, 14, 14, .94);
+}
+.jp[data-finished="1"] .jp__win { display: flex; animation: jp-rise .5s; }
+.jp__win .jp__winem { font-size: 64px; animation: jp-jump .8s .1s both; }
+.jp__win h2 { font-size: clamp(1.5rem, 5vw, 1.875rem); margin: 0; }
+.jp__win p { margin: 0; color: var(--muted); }
+.jp__win a {
+  margin-block-start: 8px; min-height: 48px; display: inline-flex; align-items: center;
+  padding-inline: 22px; border-radius: 14px; background: var(--primary); color: var(--on-primary);
+  text-decoration: none; font-weight: 600;
+}
+
+.jp__conf { position: fixed; top: -40px; z-index: 61; pointer-events: none; animation: jp-fall linear forwards; }
+
+/* Motion ---------------------------------------------------------------- */
+@keyframes jp-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes jp-pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes jp-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px) rotate(-6deg); } }
+@keyframes jp-jump { 0% { transform: scale(1); } 30% { transform: scale(1.35) rotate(-10deg); } 100% { transform: scale(1); } }
+@keyframes jp-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+@keyframes jp-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes jp-jig { 0% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 55% { transform: rotate(6deg); } 80% { transform: rotate(-3deg); } 100% { transform: rotate(0); } }
+@keyframes jp-fall { to { transform: translateY(110vh) rotate(var(--jp-r, 360deg)); } }
+
+[data-shake="1"] { animation: jp-shake .4s; }
+
+/* Layout ---------------------------------------------------------------- */
+@media (max-width: 860px) {
+  .jp { grid-template-columns: 1fr; }
+  .jp__side { position: static; order: -1; max-width: 300px; margin-inline: auto; }
+}
+@media (max-width: 520px) {
+  .jp__types { grid-template-columns: 1fr; }
+  .jp__otp input { width: 38px; height: 48px; font-size: 19px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp *, .jp *::before, .jp *::after, .jp__conf {
+    animation: none !important;
+    transition: none !important;
+  }
+  .jp__pass { animation: none !important; }
+}

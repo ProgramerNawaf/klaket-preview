@@ -48,7 +48,7 @@
     ] },
     { id: 'rules', title: 'Mandatories and feedback', icon: 'list-checks', fields: [
       { k: 'mandatories', label: 'Mandatories', type: 'area', ph: 'Logo end frame, call to action, legal lines, product specs' },
-      { k: 'revision_rounds', label: 'Revision rounds', type: 'int', ph: '2' },
+      { k: 'revision_rounds', label: 'Revision rounds', type: 'int', ph: '2', chipRange: [1, 4] },
       { k: 'feedback_owner', label: 'Feedback owner', type: 'text', ph: 'Who collects and sends the client’s feedback' },
       { k: 'references', label: 'References', type: 'refs', ph: 'One per line: a name, then the link\nBrand guidelines https://…' },
       { k: 'format_notes', label: 'Format notes', type: 'area', ph: 'Anything about formats that doesn’t fit the deliverables table' },
@@ -205,7 +205,13 @@
       case 'area': return `<textarea ${common} class="textarea" rows="2" maxlength="4000" placeholder="${esc(f.ph || '')}">${esc(v || '')}</textarea>`;
       case 'refs': return `<textarea ${common} class="textarea" rows="3" maxlength="6000" placeholder="${esc(f.ph || '')}">${esc(refsToText(v))}</textarea>`;
       case 'money': return `<input ${common} class="input num" inputmode="numeric" placeholder="0" value="${v == null ? '' : esc(Math.round(v).toLocaleString('en-US'))}">`;
-      case 'int': return `<input ${common} class="input num" type="number" min="0" max="20" step="1" placeholder="${esc(f.ph || '')}" value="${v == null ? '' : esc(v)}">`;
+      case 'int': {
+        // flow.js's quick-picks chips (bf-revision_rounds) cover chipRange; the raw input would only duplicate
+        // them, so it stays in the DOM (the chips' value) but out of sight — unless the stored value falls
+        // outside what the chips offer, in which case hiding it would silently swallow a real number.
+        const inRange = f.chipRange && (v == null || (v >= f.chipRange[0] && v <= f.chipRange[1]));
+        return `<input ${common} class="input num" type="number" min="0" max="20" step="1" placeholder="${esc(f.ph || '')}" value="${v == null ? '' : esc(v)}" ${inRange ? 'style="display:none" aria-hidden="true" tabindex="-1"' : ''}>`;
+      }
       case 'date': return `<input ${common} class="input" type="date" value="${esc(v || '')}">`;
       case 'approver': {
         const a = v || {};
@@ -213,11 +219,17 @@
           // the client's approver is one of the production's people (client or agency side, with an email)
           const pick = people.filter((x) => x.side !== 'internal' && x.email);
           const cur = pick.find((x) => x.id === a.stakeholder_id || x.email === a.email);
-          return `<select id="${id}" data-bf-f="approver.pick" class="select">
-            <option value="">${pick.length ? 'Choose who approves for the client…' : 'Add the client’s people below first'}</option>
-            ${!cur && a.email ? `<option value="" selected>${esc([a.name, a.email].filter(Boolean).join(' · '))} (not in People)</option>` : ''}
-            ${pick.map((x) => `<option value="${esc(x.id)}" ${cur && cur.id === x.id ? 'selected' : ''}>${esc([x.name, x.email].filter(Boolean).join(' · '))}${x.company ? ` · ${esc(x.company)}` : ''}</option>`).join('')}
-          </select>`;
+          // adding someone the approver needs but doesn't yet have used to mean leaving this step for People and
+          // back; this button does it inline (MPH.approve.hasApprover reads the same pick, so once someone's
+          // added here, "Email for approval" stops being disabled too)
+          return `<div class="row tight">
+            <select id="${id}" data-bf-f="approver.pick" class="select grow">
+              <option value="">${pick.length ? 'Choose who approves for the client…' : 'Add the client’s people below first'}</option>
+              ${!cur && a.email ? `<option value="" selected>${esc([a.name, a.email].filter(Boolean).join(' · '))} (not in People)</option>` : ''}
+              ${pick.map((x) => `<option value="${esc(x.id)}" ${cur && cur.id === x.id ? 'selected' : ''}>${esc([x.name, x.email].filter(Boolean).join(' · '))}${x.company ? ` · ${esc(x.company)}` : ''}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-outline btn-sm" data-bf="approver-add">${MPH.ui.icon('user-plus')}Add new</button>
+          </div>`;
         }
         return `<div class="bf-pair">
           <input id="${id}" data-bf-f="approver.name" dir="auto" class="input" maxlength="200" placeholder="Name" value="${esc(a.name || '')}">
@@ -251,7 +263,7 @@
           <header class="bf-group-head">${ctx.ui.icon(g.icon)}<h3 class="h3">${esc(g.title)}</h3></header>
           <div class="bf-grid">
             ${g.fields.map((x) => `
-              <div class="field ${['area', 'refs'].includes(x.type) ? 'bf-wide' : ''}">
+              <div class="field ${['area', 'refs'].includes(x.type) ? 'bf-wide' : ''}" data-bf-field="${esc(x.k)}">
                 <label for="bf-${x.k}">${esc(x.label)}${x.optional ? ' <span class="faint">(optional)</span>' : ''}</label>
                 ${fieldInput(x, f[x.k], canWrite(ctx) ? d.stakeholders : null)}
                 ${provHtml(ctx, d, b, x.k)}
@@ -671,14 +683,17 @@
     const span = `${t(k.starts_at)}${k.ends_at ? `–${t(k.ends_at)}` : ''}`;
     const link = safeUrl(k.meet_link);
     return [
-      k.title, `${day('ar-SA-u-nu-latn-ca-gregory')} · ${span} (توقيت الرياض)`, link ? `رابط الاجتماع: ${link}` : '', 'سيتم تسجيل الاجتماع ونسخه بواسطة Fireflies.ai لإعداد الموجز.',
+      k.title, `${day('ar-SA-u-nu-latn-ca-gregory')} · ${span} (توقيت الرياض)`, link ? `رابط الاجتماع: ${link}` : '', 'سيتم تسجيل الاجتماع ونسخه بواسطة Google Meet لإعداد الموجز.',
       '', k.title, `${day('en-GB')} · ${span} (Riyadh time)`, link ? `Join with Google Meet: ${link}` : '', k.agenda ? `Agenda: ${k.agenda}` : '',
-      'This meeting will be recorded and transcribed by Fireflies.ai to prepare your brief.',
+      'This meeting will be recorded and transcribed by Google Meet to prepare your brief.',
     ].filter((x, i, a) => x || (i && a[i - 1])).join('\n');
   }
 
-  /* the kickoff meetings booked from this brief (Google Calendar + Meet; Fireflies joins as each one starts) */
-  const NOTETAKER = { not_requested: 'Fireflies joins by itself when the meeting starts', requested: 'Fireflies asked to join', joined: 'Fireflies is in the meeting', transcribed: 'Fireflies transcribed this meeting', failed: 'Fireflies couldn’t join' };
+  /* the kickoff meetings booked from this brief (Google Calendar + Meet; Meet records and transcribes each one itself) */
+  /* With Meet there is nothing to invite and nothing to wait for at the door: Meet records and transcribes the
+     call itself, and Klaket reads the transcript once it is finished. So the states are about the transcript,
+     not about a guest arriving. */
+  const NOTETAKER = { not_requested: 'Meet records and transcribes this call', requested: 'Meet records and transcribes this call', joined: 'Meet is recording', transcribed: 'Transcript read — this brief is filled from it', failed: 'Meet produced no transcript for this call' };
   function kickoffHtml(ctx, d) {
     const all = d.kickoffs || [];
     if (!all.length || !canWrite(ctx)) return '';
@@ -693,11 +708,10 @@
       const st = k.notetaker_status || 'not_requested';
       return `<div class="callout ${past ? '' : 'info'} bf-guard bf-kickoff">${ui.icon('video')}<span class="small grow">
         <span class="strong">Kickoff ${past ? 'held' : 'booked'}:</span> ${esc(when)} · ${plural((k.invitees || []).length, 'guest')} invited.
-        ${past && !fromMeeting ? 'When Fireflies finishes the transcript, it fills this brief.' : ''}
-        ${!past && k.meet_link ? `<br>${ui.icon(k.meet_access === 'open' ? 'door-open' : 'door-closed')} ${k.meet_access === 'open' ? 'Anyone with the link joins without waiting, Fireflies too' : '<span class="strong">Guests and Fireflies wait to be let in</span>'}` : ''}
+        ${past && !fromMeeting ? 'When Meet finishes the transcript, Klaket reads it and fills this brief.' : ''}
+        ${!past && k.meet_link ? `<br>${ui.icon(k.meet_access === 'open' ? 'door-open' : 'door-closed')} ${k.meet_access === 'open' ? 'Anyone with the link joins without waiting' : '<span class="strong">Guests wait to be let in</span>'}` : ''}
         ${NOTETAKER[st] && !(past && st === 'not_requested') ? `<br>${ui.icon('audio-lines')} <span class="${st === 'failed' ? 'strong' : ''}">${esc(NOTETAKER[st])}</span>${k.notetaker_error ? `: ${esc(k.notetaker_error)}` : ''}` : ''}</span>
         <span class="row wrap" style="gap:6px;justify-content:flex-end">
-        ${soon && k.meet_link && !['joined', 'transcribed', 'requested'].includes(st) ? `<button class="btn btn-sm btn-ghost" data-bf="notetaker-add" data-ev="${esc(k.id)}" title="If Fireflies hasn't joined by itself">${ui.icon('audio-lines')}Add Fireflies now</button>` : ''}
         ${k.meet_link && !past ? `<button class="btn btn-sm btn-ghost" data-bf="ko-copy" data-ev="${esc(k.id)}" title="Copy the Meet link to send it yourself">${ui.icon('link')}Copy link</button>` : ''}
         <button class="btn btn-sm btn-ghost" data-bf="ko-view" data-ev="${esc(k.id)}">${ui.icon('calendar-search')}Details</button>
         ${k.meet_link && !past ? `<a class="btn btn-sm btn-outline" href="${esc(safeUrl(k.meet_link))}" target="_blank" rel="noopener noreferrer">${ui.icon('video')}Join the Meet</a>` : ''}</span></div>`;
@@ -741,9 +755,15 @@
       if (cur.status === 'draft') actions = `<button class="btn btn-sm btn-ghost" data-bf="new-version" title="Copy v${esc(cur.version)} into a new draft">${ui.icon('copy-plus')}New version</button><button class="btn btn-sm btn-primary" data-bf="send">${ui.icon('send')}Send to client</button>`;
       else if (cur.status === 'changes_requested') actions = `<button class="btn btn-sm btn-primary" data-bf="new-version">${ui.icon('file-pen-line')}Start v${esc(cur.version + 1)} from these notes</button>`;
       else actions = `<button class="btn btn-sm btn-outline" data-bf="new-version">${ui.icon('copy-plus')}New version</button>`;
-      if (cur.status === 'sent') actions += `<button class="btn btn-sm btn-primary" data-bf="email-approval">${ui.icon('mail-check')}Email for approval</button>`;
-      // the client agreed outside the app: an owner or producer records it
-      if (['draft', 'sent'].includes(cur.status) && ctx.canSeeInternal) actions += `<button class="btn btn-sm btn-outline" data-bf="behalf">${ui.icon('badge-check')}Approve on behalf of the client</button>`;
+      // there is no client to email or to approve on behalf of until the production names one
+      if (MPH.hasClient(ctx.production)) {
+        if (cur.status === 'sent') {
+          const canEmail = MPH.approve.hasApprover(d.stakeholders);
+          actions += `<button class="btn btn-sm btn-primary" data-bf="email-approval" ${canEmail ? '' : 'disabled title="Add the client’s approver under People first"'}>${ui.icon('mail-check')}Email for approval</button>`;
+        }
+        // the client agreed outside the app: an owner or producer records it
+        if (['draft', 'sent'].includes(cur.status) && ctx.canSeeInternal) actions += `<button class="btn btn-sm btn-outline" data-bf="behalf">${ui.icon('badge-check')}Approve on behalf of the client</button>`;
+      }
     }
     return `
       <section class="tr-bar k-${esc(cur.status)}">
@@ -824,15 +844,32 @@
     return (first || STEPS[0]).id;
   }
 
-  function railHtml(ctx, d, now) {
+  /* empty / partial / done — what the section's own fields and rows hold, not how many suggestions wait on it */
+  function fillStateOf(d, cur, s) {
+    if (s.id === 'deliverables') return rowsOf(d, cur, 'deliverables').length ? 'done' : 'empty';
+    if (s.id === 'usage') return rowsOf(d, cur, 'usage').length ? 'done' : 'empty';
+    if (s.id === 'people') {
+      if (MPH.approve.hasApprover(d.stakeholders)) return 'done';
+      return (d.stakeholders || []).length ? 'partial' : 'empty';
+    }
+    if (s.id === 'finish') return 'done'; // a review of the other sections, nothing of its own to be empty
+    const g = GROUPS.find((x) => x.id === s.group);
+    const f = (cur && cur.fields) || {};
+    if (!g.fields.some((x) => !isEmpty(f[x.k]))) return 'empty';
+    return g.fields.filter((x) => !x.optional).every((x) => !isEmpty(f[x.k])) ? 'done' : 'partial';
+  }
+  const FILL_ICON = { empty: 'circle', partial: 'circle-dashed', done: 'check' };
+
+  function railHtml(ctx, d, cur, now) {
     const { ui } = ctx;
     const i = STEPS.findIndex((s) => s.id === now);
     return `<nav class="bf-rail" aria-label="Brief sections">
       ${STEPS.map((s, n) => {
         const left = pendingOf(d, s.id).length;
+        const fill = fillStateOf(d, cur, s);
         const state = s.id === now ? 'is-now' : n < i ? 'is-past' : '';
-        return `<button type="button" class="bf-rail-s ${state} ${left ? 'has-left' : ''}" data-bf="step" data-step="${s.id}" ${s.id === now ? 'aria-current="step"' : ''}>
-          <span class="bf-rail-n">${left ? esc(String(left)) : ui.icon(s.id === now ? s.icon : 'check')}</span>
+        return `<button type="button" class="bf-rail-s ${state} ${left ? 'has-left' : ''} ${left ? '' : `is-${fill}`}" data-bf="step" data-step="${s.id}" ${s.id === now ? 'aria-current="step"' : ''}>
+          <span class="bf-rail-n">${left ? esc(String(left)) : ui.icon(s.id === now ? s.icon : FILL_ICON[fill])}</span>
           <span class="bf-rail-t">${esc(s.title)}</span>
         </button>`;
       }).join('')}
@@ -916,7 +953,7 @@
       return `<div class="page bf-page">${top}${reviewHtml(ctx, d)}${reviewedHtml(ctx, d)}${summaryHtml(ctx, d, cur)}${docHtml(ctx, d, cur, editable)}${insightsHtml(ctx, d)}${sourcesHtml(ctx, d)}</div>`;
     }
     const now = currentStep(ctx, d);
-    return `<div class="page bf-page is-steps">${top}${railHtml(ctx, d, now)}${stepHtml(ctx, d, cur, editable, now)}${pagerHtml(ctx, d, now)}</div>`;
+    return `<div class="page bf-page is-steps">${top}${railHtml(ctx, d, cur, now)}${stepHtml(ctx, d, cur, editable, now)}${pagerHtml(ctx, d, now)}</div>`;
   }
 
   function clientPage(ctx, d) {
@@ -984,8 +1021,18 @@
       ind('saving');
       chain = chain.then(async () => {
         const { error } = await ctx.sb.from('briefs').update(payload).eq('id', target.id);
-        if (error) { if (doc === target) dirty = true; ind('error'); ctx.toastError(new Error(`Your last change didn’t save: ${error.message}`)); }
-        else if (!dirty) ind('saved');
+        if (error) { if (doc === target) dirty = true; ind('error'); ctx.toastError(new Error(`Your last change didn’t save: ${error.message}`)); return; }
+        if (!dirty) ind('saved');
+        // the client company is the user's own input and the only account of the client on a production that
+        // was created without one (startBrief does the reverse, seeding client_company FROM client_name); write
+        // it back so the header stops contradicting the brief it sits beside — there is no clients table or
+        // productions.client_id to link instead.
+        const company = txt(target.fields.client_company);
+        if (company && ctx.production && !MPH.hasClient(ctx.production) && company !== (ctx.production.client_name || '')) {
+          ctx.production.client_name = company;
+          const { error: e2 } = await ctx.sb.from('productions').update({ client_name: company }).eq('id', ctx.production.id);
+          if (e2) console.error('client_name sync failed:', e2.message);
+        }
       });
       return chain;
     };
@@ -995,6 +1042,58 @@
       flush: save,
       get dirty() { return dirty; },
     };
+  }
+
+  /* ------------------------------------------------------------ issue 23: Saud's own writes, live
+     Saud's update-brief action (agent/actions/update-brief.ts) writes straight to briefs.fields from
+     outside this tab, the same row this screen's own autosave writes — there is no agent_jobs row to poll
+     (unlike the creative job above, or script.js/breakdown.js's Script Agent poll), so the only way to
+     notice is to read the row again. Polled rather than a realtime channel to match the one poll this file
+     already had (the creative-job check above) instead of adding a second live mechanism.
+     Safety: never read while `saver` has anything unsaved (dirty covers the 700ms autosave debounce) — a
+     remote copy read mid-debounce could be older than what's about to be written and would otherwise get
+     clobbered right back by this tab's own save a moment later. And whatever field is focused right now
+     keeps exactly what's on screen, however stale, until the person leaves it — every other field is free
+     to catch up immediately. This is the one feature flagged as most likely to cause data loss if gotten
+     wrong, so it merges field by field rather than ever doing a full repaint of the form. */
+  function startLiveBrief(ctx, root, d, saver) {
+    if (!canWrite(ctx)) return; // clients never edit a draft; nothing of Saud's to catch here
+    const pid = ctx.production.id;
+    const onScreen = () => document.body.contains(root) && location.hash.startsWith(`#p.${pid}.brief`);
+    const tick = async () => {
+      if (!onScreen()) return; // navigated away or reloaded under us: stop, nothing re-arms
+      const cur = currentOf(ctx, d);
+      if (!cur || saver.dirty) return schedule();
+      const { data: row, error } = await ctx.sb.from('briefs').select('fields, field_meta').eq('id', cur.id).maybeSingle();
+      if (error || !row || !onScreen()) return schedule();
+      const remote = row.fields || {};
+      const applied = [];
+      ALL_FIELDS.filter((f) => f.type !== 'approver').forEach((f) => {
+        if (JSON.stringify(cur.fields[f.k] ?? null) === JSON.stringify(remote[f.k] ?? null)) return;
+        const el = root.querySelector(`[data-bf-f="${f.k}"]`);
+        if (el && document.activeElement === el) return; // being typed in right now: leave it be
+        cur.fields[f.k] = remote[f.k];
+        if (isEmpty(cur.fields[f.k])) delete cur.fields[f.k];
+        if (el) {
+          const shown = f.type === 'money' ? (remote[f.k] == null ? '' : Math.round(remote[f.k]).toLocaleString('en-US')) : f.type === 'refs' ? refsToText(remote[f.k]) : (remote[f.k] ?? '');
+          el.value = shown;
+          // a <textarea>'s rendered text is its own child text node, separate from .value once anyone (a person
+          // or this same loop, earlier) has set .value directly — update both, or "area"/"refs" fields (objective,
+          // key_message, mandatories…) would hold the new text in the DOM yet still show the old one
+          if (el.tagName === 'TEXTAREA') el.textContent = shown;
+        }
+        const wrap = root.querySelector(`[data-bf-field="${f.k}"]`);
+        if (wrap) { wrap.classList.remove('bf-highlight'); void wrap.offsetWidth; wrap.classList.add('bf-highlight'); setTimeout(() => wrap.classList.remove('bf-highlight'), 5000); }
+        applied.push(f.label);
+      });
+      if (applied.length) {
+        cur.field_meta = row.field_meta || cur.field_meta; // only reached when nothing's dirty, so this is safe
+        ctx.toast(`Saud updated ${plural(applied.length, 'field')}: ${applied.join(', ')}`, 'sparkles');
+      }
+      schedule();
+    };
+    const schedule = () => { if (onScreen()) setTimeout(tick, 3000); };
+    schedule();
   }
 
   /* ------------------------------------------------------------ view */
@@ -1044,6 +1143,7 @@
       if (cj && ['queued', 'waiting', 'running'].includes(cj.status)) {
         setTimeout(() => { if (location.hash.startsWith(`#p.${pid}.brief`) && document.body.contains(root)) ctx.reload(); }, 8000);
       }
+      startLiveBrief(ctx, root, d, saver);
 
       /* ---------- scalar fields: every human edit is recorded so later AI suggestions never overwrite it */
       const setField = (key, value) => {
@@ -1298,7 +1398,7 @@
             <div class="field"><label for="bf-src-files">Or attach files <span class="faint">(PDF, Word, text, images or a voice note, up to 20 MB each)</span></label>
               <input id="bf-src-files" type="file" class="input" multiple accept=".pdf,.docx,.txt,image/*,${AUDIO_ACCEPT}"></div>
             <div class="field"><label for="bf-src-type">What is it?</label><select id="bf-src-type" class="select">
-              <option value="manual">The client’s email, notes or brief</option><option value="meeting">A meeting transcript (for example from Fireflies)</option>
+              <option value="manual">The client’s email, notes or brief</option><option value="meeting">A meeting transcript</option>
               <option value="questionnaire">The client’s questionnaire answers</option><option value="note">My own notes (producer)</option></select></div>
             <div class="field"><label for="bf-src-title">Name this source <span class="faint">(optional)</span></label>
               <input id="bf-src-title" class="input" dir="auto" maxlength="200" placeholder="For example: Email from Yousef, 20 Oct"></div>
@@ -1497,18 +1597,20 @@
           repaint();
         }
       });
-      const openPerson = () => {
+      /* asApprover: used from the Approver field itself (section 1), so naming someone new doesn't mean
+         leaving the step for People and back — they're added as the client's approver in one go. */
+      const openPerson = (asApprover = false) => {
         const el = ctx.modal(ctx.frame({
-          title: 'Add a person',
-          sub: 'Someone on the client’s or agency’s side, or your own team.',
+          title: asApprover ? 'Add the approver' : 'Add a person',
+          sub: asApprover ? 'The client’s person who approves this brief. They’ll need an email.' : 'Someone on the client’s or agency’s side, or your own team.',
           body: `<div class="bf-grid">
               <div class="field"><label for="pp-name">Name</label><input id="pp-name" class="input" dir="auto" maxlength="200"></div>
               <div class="field"><label for="pp-email">Email</label><input id="pp-email" class="input" type="email" dir="ltr" maxlength="200"></div>
               <div class="field"><label for="pp-company">Company</label><input id="pp-company" class="input" dir="auto" maxlength="120"></div>
-              <div class="field"><label for="pp-side">Side</label><select id="pp-side" class="select">${SIDES.map(([id, l]) => `<option value="${id}">${esc(l)}</option>`).join('')}</select></div>
-              <div class="field"><label for="pp-role">Role</label><select id="pp-role" class="select">${ROLES.map(([id, l]) => `<option value="${id}">${esc(l)}</option>`).join('')}</select></div>
+              <div class="field"><label for="pp-side">Side</label><select id="pp-side" class="select">${SIDES.map(([id, l]) => `<option value="${id}" ${asApprover && id === 'client' ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+              <div class="field"><label for="pp-role">Role</label><select id="pp-role" class="select">${ROLES.map(([id, l]) => `<option value="${id}" ${asApprover && id === 'approver' ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
             </div><div id="pp-err"></div>`,
-          foot: `<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="pp-go">${ui.icon('user-plus')}Add person</button>`,
+          foot: `<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="pp-go">${ui.icon('user-plus')}${asApprover ? 'Add and set as approver' : 'Add person'}</button>`,
         }));
         el.querySelector('#pp-go').addEventListener('click', async (e) => {
           const go = e.currentTarget;
@@ -1517,6 +1619,7 @@
           const err = (m) => { el.querySelector('#pp-err').innerHTML = ui.errorBox(m); MPH.icons(); };
           if (!name && !email) return err('Enter a name or an email.');
           if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('That email doesn’t look right.');
+          if (asApprover && !email) return err('The approver needs an email — that’s how the brief reaches them.');
           const side = el.querySelector('#pp-side').value;
           go.disabled = true;
           try {
@@ -1525,13 +1628,18 @@
               side, role: side === 'internal' ? null : (el.querySelector('#pp-role').value || null), source: 'manual', reviewed: true,
             }).select().single());
             d.stakeholders.push(row);
+            if (asApprover) {
+              setField('approver', null);
+              setField('approver.name', row.name || ''); setField('approver.email', row.email); setField('approver.stakeholder_id', row.id);
+              saver.flush();
+            }
             ctx.closeOverlay(); repaint();
           } catch (ex) { go.disabled = false; err(/duplicate/.test(ex.message) ? 'That person is already in People.' : ex.message); }
         });
       };
 
       /* ---------- kickoff meeting: Google Calendar event with a Meet link, booked on the workspace's calendar */
-      const CONSENT = 'This meeting will be recorded and transcribed by Fireflies.ai to prepare your brief. Attendees will receive project approval emails from Klaket.';
+      const CONSENT = 'This meeting will be recorded and transcribed by Google Meet to prepare your brief. Attendees will receive project approval emails from Klaket.';
       const localParts = (iso) => { const x = new Date(iso); const pad = (n) => String(n).padStart(2, '0'); return { date: `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`, time: `${pad(x.getHours())}:${pad(x.getMinutes())}` }; };
       const copyText = async (text, what) => {
         try { await navigator.clipboard.writeText(text); ctx.toast(`${what} copied. Paste it into WhatsApp or an email.`, 'copy'); }
@@ -1555,14 +1663,14 @@
           title: existing ? 'Change the kickoff meeting' : 'Book the kickoff meeting',
           sub: existing ? 'Google Calendar sends the guests the update. The Meet link stays the same.' : 'A Google Calendar event with a Meet link, on your workspace’s connected calendar. Guests get Google’s invite, and you can copy the link to send it yourself.',
           body: `
-            <div class="field"><label for="ko-title">Title</label><input id="ko-title" class="input" dir="auto" maxlength="200" value="${esc(existing ? existing.title : `Klaket kickoff — ${p.title}${p.code ? ` [${p.code}]` : ''}`)}"><span class="tiny faint">Keep the production code in the title: it helps match Fireflies’ transcript to this production.</span></div>
+            <div class="field"><label for="ko-title">Title</label><input id="ko-title" class="input" dir="auto" maxlength="200" value="${esc(existing ? existing.title : `Klaket kickoff — ${p.title}${p.code ? ` [${p.code}]` : ''}`)}"><span class="tiny faint">Keep the production code in the title: it helps match Meet’s transcript to this production.</span></div>
             <div class="bf-grid">
               <div class="field"><label for="ko-date">Date</label><input id="ko-date" class="input" type="date" value="${at.date}"></div>
               <div class="field"><label for="ko-time">Start</label><input id="ko-time" class="input" type="time" value="${at.time}" step="300"></div>
               <div class="field"><label for="ko-len">Length</label><select id="ko-len" class="select">${lens.map((m) => `<option value="${m}" ${m === len0 ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></div>
             </div>
             <div class="field"><label for="ko-guests">Guests <span class="faint">(one per line: an email, or a name and &lt;email&gt;)</span></label>
-              <textarea id="ko-guests" class="textarea" rows="4" dir="ltr" placeholder="Yousef Al-Rashid <yousef@brand.sa>">${esc(guests)}</textarea></div>
+              <textarea id="ko-guests" class="textarea" rows="4" dir="ltr" placeholder="name@company.com">${esc(guests)}</textarea></div>
             <div class="field"><label for="ko-notes">Agenda <span class="faint">(optional)</span></label><textarea id="ko-notes" class="textarea" rows="2" dir="auto" maxlength="2000">${esc(existing ? existing.agenda || '' : '')}</textarea></div>
             <div class="callout info">${ui.icon('shield-check')}<span class="small"><span class="strong">Every invite says:</span> “${esc(CONSENT)}”</span></div>
             <div id="ko-err"></div>`,
@@ -1599,7 +1707,7 @@
         });
       };
 
-      /* a kickoff's details: when, guests, the Meet link to copy or share, Fireflies, and Change */
+      /* a kickoff's details: when, guests, the Meet link to copy or share, and Change */
       const openMeeting = (k, o = {}) => {
         const past = new Date(k.ends_at || k.starts_at) < new Date();
         const link = safeUrl(k.meet_link);
@@ -1626,8 +1734,8 @@
             <dl class="kv">
               <dt>Guests</dt><dd>${(k.invitees || []).length ? (k.invitees || []).map((g) => `<div>${g.name ? `${esc(g.name)} <span class="muted">${esc(g.email)}</span>` : esc(g.email)}</div>`).join('') : '<span class="muted">Nobody invited by Google yet</span>'}</dd>
               <dt>Agenda</dt><dd dir="auto">${k.agenda ? esc(k.agenda) : '<span class="muted">—</span>'}</dd>
-              <dt>Who can join</dt><dd>${k.meet_access === 'open' ? `${ui.icon('door-open')} Anyone with the link joins straight away, without being let in. That includes Fireflies.`
-                : `${ui.icon('door-closed')} People who weren’t invited, and Fireflies, wait until someone in the meeting lets them in.${k.meet_access_error ? `<div class="tiny muted">${esc(k.meet_access_error)}</div>` : ''}${!past && k.meet_link ? `<div><button class="btn btn-xs btn-outline" data-ko="open-meet">${ui.icon('door-open')}Let anyone with the link in</button></div>` : ''}`}</dd>
+              <dt>Who can join</dt><dd>${k.meet_access === 'open' ? `${ui.icon('door-open')} Anyone with the link joins straight away, without being let in.`
+                : `${ui.icon('door-closed')} People who weren’t invited wait until someone in the meeting lets them in.${k.meet_access_error ? `<div class="tiny muted">${esc(k.meet_access_error)}</div>` : ''}${!past && k.meet_link ? `<div><button class="btn btn-xs btn-outline" data-ko="open-meet">${ui.icon('door-open')}Let anyone with the link in</button></div>` : ''}`}</dd>
               <dt>Notetaker</dt><dd>${ui.icon('audio-lines')} ${esc(NOTETAKER[st] || st)}${k.notetaker_error ? `<div class="tiny muted">${esc(k.notetaker_error)}</div>` : ''}</dd>
             </dl>
             <details class="bf-invite-prev"><summary class="small">The invite text</summary><pre class="small" dir="auto">${esc(inviteText(k))}</pre></details>`,
@@ -1912,13 +2020,8 @@
         else if (act === 'kickoff') openKickoff();
         else if (act === 'ko-view') { const k = kickoffById(b.dataset.ev); if (k) openMeeting(k); }
         else if (act === 'ko-copy') { const k = kickoffById(b.dataset.ev); if (k) copyText(safeUrl(k.meet_link), 'Meet link'); }
-        else if (act === 'notetaker-add') {
-          b.disabled = true;
-          ctx.api.integrations('notetaker_add', { event_id: b.dataset.ev })
-            .then(() => { ctx.toast('Fireflies is on its way to the meeting', 'audio-lines'); ctx.reload(); })
-            .catch((ex) => { b.disabled = false; ctx.toastError(ex); ctx.reload(); });
-        }
         else if (act === 'person-add') openPerson();
+        else if (act === 'approver-add') openPerson(true);
         else if (act === 'person-del') {
           const x = personRow(b);
           if (!x) return;

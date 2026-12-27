@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Saud">
+  <!-- Saud's face at rest, on ink. NOT Klaket's mark: that is klaket-mark-*.svg
+       and is a different drawing for a different thing. This is the assistant.
+
+       A static export. The drawing that ships is the inline one in
+       docs/js/saud-face.js, which is the same geometry with five moods driven
+       by CSS; this file exists for anything outside the app, and as the file to
+       hand a designer when the real mark is drawn. First drawing, no trademark
+       check. tests/klaket/cases/saud-face-copies.mjs holds every copy of this
+       geometry to the same path data. -->
+  <g transform="rotate(-12 13 21)">
+    <rect x="10" y="12.5" width="44" height="8.5" rx="3" fill="#F6EBD9"/>
+    <path d="M20 12.5h7l-5 8.5h-7zM34 12.5h7l-5 8.5h-7zM48 12.5h3a3 3 0 0 1 3 3v2l-2 3.5h-9z" fill="#5FA8A1"/>
+  </g>
+  <path d="M10 26a2 2 0 0 1 2-2h40a2 2 0 0 1 2 2v21a8 8 0 0 1-8 8h-1l3 7-11-7H18a8 8 0 0 1-8-8z" fill="#F6EBD9"/>
+  <rect x="20.5" y="33" width="6.5" height="13" rx="3.25" fill="#121212"/>
+  <rect x="37" y="33" width="6.5" height="13" rx="3.25" fill="#121212"/>
+</svg>

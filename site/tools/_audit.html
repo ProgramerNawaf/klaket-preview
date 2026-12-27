@@ -13,11 +13,19 @@ const BRAND = Q.get('brand') === 'mono' ? 'mono' : 'colour';
    across every session driving this browser, so another agent flipping it
    mid-run used to make this audit lie. */
 
-/* Colours that must not survive a switch to mono: the two teals, the teal tint,
-   the pale teal and the cream paper. Anything still painting these is carrying
-   a hardcoded value instead of a token. */
+/* Colours that must not survive a switch to mono. Anything still painting
+   these is carrying a hardcoded value instead of a token, because mono gives
+   every one of them a different value in tokens.css.
+
+   #0F5C57 is deliberately NOT in this list. The mono reduction is not a
+   greyscale: it keeps --teal at exactly #0F5C57 as the slate's body, which
+   tokens.css says in as many words. Listing it here meant every page painting
+   a slate failed the leak check by construction, so mono reported 0 of 25
+   clean on every run and the one colour that WOULD have shown a real leak had
+   nothing left to say. The four below are the ones mono genuinely replaces:
+   mono's own teal-deep is #0A3E3A, its tint #4FA9A0, its pale #9BD1CB and its
+   paper #FFFFFF, so each value here can only come from a hardcoded hex. */
 const COLOUR_ONLY = {
-  'rgb(15, 92, 87)': 'teal',
   'rgb(10, 63, 60)': 'teal-deep',
   'rgb(95, 168, 161)': 'teal-tint',
   'rgb(181, 221, 216)': 'teal-pale',

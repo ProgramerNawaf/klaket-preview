@@ -283,11 +283,18 @@ export function makeSetPiece(kind) {
 
 /* One renderer, one camera, one resize handler, one subscription to the shared
    ticker. Call dispose when the section goes away. */
+/* A phone draws this scene behind the copy that is the point of the section,
+   on a battery, at a device pixel ratio of 3. Capping it at 1.5 there cuts the
+   pixels drawn every frame by more than half and costs a little crispness on
+   something nobody is reading. A laptop is unchanged at 2. */
+const ratio = () => Math.min(window.devicePixelRatio || 1,
+  window.matchMedia('(max-width: 860px)').matches ? 1.5 : 2);
+
 export function makeStage(canvas, opts = {}) {
   const renderer = new THREE.WebGLRenderer({
     canvas, antialias: true, alpha: opts.alpha !== false, powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(ratio());
   renderer.shadowMap.enabled = !!opts.shadows;
   if (opts.shadows) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -300,7 +307,7 @@ export function makeStage(canvas, opts = {}) {
   function resize() {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(ratio());
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

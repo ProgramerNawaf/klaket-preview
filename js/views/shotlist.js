@@ -205,7 +205,7 @@
     const done = list.filter((s) => s.done).length;
     return `
       <tbody class="sl-group" data-scene="${sc.id}">
-        <tr class="group sl-group-h"><td colspan="${n}"><div class="row sl-gh">
+        <tr class="group sl-group-h"><td colspan="${n}"><div class="row sl-gh k-edge k-${MPH.sceneKind(sc)}">
           <span class="sl-scn mono">Sc. ${esc(sc.num)}</span>
           <span class="strong sl-heading" dir="auto">${esc(sc.heading || sc.location || 'Untitled scene')}</span>
           <span class="tiny faint" data-sl-meta>${esc(sceneMeta(d, sc, mode))}</span>
@@ -279,15 +279,14 @@
     const head = ui.pageHead({
       title: ctx.t('Shot List'),
       sub: `${plural(d.scenes.length, 'scene')}${ed ? ' · changes save as you go' : ''}`,
+      /* Three tiers, not six equal buttons. One filled action (the AI draw), the rest outlined, and the picture
+         style labelled as what it is — a production setting that happens to live here, not a thing to press now.
+         The by-scene / shooting-order switch is view state, so it has moved down to sit on the table it reorders. */
       actions: `
+        ${ed ? `<button class="btn btn-primary" data-illus-all ${d.shots.some((s) => !s.illustration) ? '' : 'hidden'}>${ui.icon('sparkles')}Draw <span data-illus-n>${d.shots.filter((s) => !s.illustration).length}</span> shots with AI</button>` : ''}
         ${ed ? `<label class="btn btn-outline" title="Add the shots from a shot list you already have (PDF or photo)">${ui.icon('file-up')}Upload shot list<input type="file" accept="application/pdf,image/*" data-sl-import hidden></label>` : ''}
-        ${ed ? MPH.illus.stylePicker(ctx) : ''}
-        ${ed ? `<button class="btn btn-outline" data-illus-all ${d.shots.some((s) => !s.illustration) ? '' : 'hidden'}>${ui.icon('sparkles')}Draw <span data-illus-n>${d.shots.filter((s) => !s.illustration).length}</span> shots with AI</button>` : ''}
         ${d.shots.length ? `<button class="btn btn-outline" data-sl-export title="A PDF of the shot list in Klaket colours">${ui.icon('file-down')}Export PDF</button>` : ''}
-        <div class="seg" role="group" aria-label="Order">
-          <button class="${mode === 'scene' ? 'on' : ''}" data-mode="scene" aria-pressed="${mode === 'scene'}">${ui.icon('clapperboard')}By scene</button>
-          <button class="${mode === 'order' ? 'on' : ''}" data-mode="order" aria-pressed="${mode === 'order'}">${ui.icon('list-ordered')}Shooting order</button>
-        </div>`,
+        ${ed ? `<span class="sl-setting"><span class="tiny faint">${esc(ctx.t('Picture style'))}</span>${MPH.illus.stylePicker(ctx)}</span>` : ''}`,
     });
 
     const intro = `
@@ -317,6 +316,13 @@
         <div class="sl-stats" data-sl-stats>${statsHtml(ctx, d)}</div>
         ${intro}${noDays}
         <div class="panel flush">
+          <div class="sl-tablebar">
+            <div class="seg" role="group" aria-label="Order">
+              <button class="${mode === 'scene' ? 'on' : ''}" data-mode="scene" aria-pressed="${mode === 'scene'}">${ui.icon('clapperboard')}By scene</button>
+              <button class="${mode === 'order' ? 'on' : ''}" data-mode="order" aria-pressed="${mode === 'order'}">${ui.icon('list-ordered')}Shooting order</button>
+            </div>
+            <span class="tiny faint">${mode === 'order' ? 'Grouped by shoot day, from the stripboard' : 'Scene by scene, as the script runs'}</span>
+          </div>
           <div class="table-wrap">
             <table class="table sl-table ${ed ? 'is-edit' : ''}">
               <thead>${th}</thead>
@@ -633,10 +639,13 @@
   }
 
   /* ------------------------------------------------------------ export PDF
-     A print window holding the list on A4 landscape in Klaket colours: a teal band with the wordmark, one table a
-     scene (its column heads repeat when a scene runs over a page) and the wordmark in every page's footer. The
-     browser's Save as PDF makes the file. The order follows the view — scene by scene, or by shoot day in shooting
-     order — and the pictures, descriptions and set tick boxes are each optional. */
+     A print window holding the list on A4 landscape in Klaket colours: a teal band with the wordmark, one table
+     a scene, and the wordmark in every page's footer. The browser's Save as PDF makes the file. The order follows
+     the view — scene by scene, or by shoot day in shooting order — and the pictures, descriptions and set tick
+     boxes are each optional.
+     Nothing is cut: a scene's title and column heads repeat on every page it runs onto, no heading is left at the
+     foot of a page, no row is split, the footer is held out of the flow, and a painted frame is fitted whole into
+     its cell rather than cropped to fill it. */
   function exportSections(d, mode) {
     const hasShots = (sc) => shotsOf(d, sc.id).length > 0;
     if (mode === 'order') {
@@ -653,7 +662,9 @@
     const p = ctx.production;
     const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
     const fontLinks = [...document.querySelectorAll('link[rel="stylesheet"]')].filter((l) => /fonts\.googleapis/.test(l.href))
-      .map((l) => `<link rel="stylesheet" href="${esc(l.href)}">`).join('');
+      .map((l) => `<link rel="stylesheet" href="${esc(l.href)}">`).join('')
+      /* the page loads IBM Plex Mono 500 only; the export sets 600 and 700, which the browser would fake */
+      + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap">';
 
     const sections = exportSections(d, opts.mode);
     const shots = sections.flatMap((g) => g.scenes.flatMap((sc) => shotsOf(d, sc.id)));
@@ -664,6 +675,7 @@
       <col class="c-code"><col class="c-size"><col class="c-angle"><col class="c-move"><col class="c-lens">
       ${opts.desc ? '<col class="c-desc">' : ''}<col class="${opts.desc ? 'c-subj' : ''}"><col class="c-setup"><col class="c-est">
     </colgroup>`;
+    const colCount = (opts.ticks ? 1 : 0) + (pics ? 1 : 0) + (opts.desc ? 1 : 0) + 8;
     const headRow = `<tr>
       ${opts.ticks ? '<th></th>' : ''}${pics ? '<th>Picture</th>' : ''}
       <th>Shot</th><th>Size</th><th>Angle</th><th>Movement</th><th>Lens</th>
@@ -682,22 +694,58 @@
       <td class="r mono">${s.setup != null ? esc(String(s.setup)) : ''}</td>
       <td class="r mono">${s.est_minutes != null ? esc(fmtMin(s.est_minutes)) : ''}</td>
     </tr>`;
-    const sceneHtml = (sc) => `<section class="kx-scene">
-      <h2 class="kx-sc"><span class="kx-scn">Sc. ${esc(sc.num)}</span><span dir="auto">${esc(sc.heading || sc.location || 'Untitled scene')}</span><em>${esc(sceneMeta(d, sc, opts.mode))}</em></h2>
-      <table>${colGroup}<thead>${headRow}</thead><tbody>${shotsOf(d, sc.id).map(rowHtml).join('')}</tbody></table>
+    /* Will a scene print taller than a third of a page? Roughly, in mm: a page holds 185mm (A4 landscape
+       less the margins), a scene head is about 13mm, and a row is as tall as its picture — or 6.5mm of text. */
+    const rowMm = pics ? (opts.desc ? 14 : 21) : 6.5;
+    const sceneTall = (sc) => 13 + shotsOf(d, sc.id).length * rowMm > 60;
+    /* The scene title sits in <thead> with the column heads, so the two can never be split from the rows
+       below them, and both repeat at the top of every page a long scene runs onto — a crew member holding
+       page three still sees which scene the shots belong to. A scene short enough to sit inside one page is
+       kept whole as well, so small scenes are never cut in two. */
+    const sceneHtml = (sc) => `<section class="kx-scene${sceneTall(sc) ? '' : ' kx-keep'}">
+      <table>${colGroup}
+        <thead>
+          <tr class="kx-scr"><th colspan="${colCount}"><div class="kx-sc"><span class="kx-scn">Sc. ${esc(sc.num)}</span><span dir="auto">${esc(sc.heading || sc.location || 'Untitled scene')}</span><em>${esc(sceneMeta(d, sc, opts.mode))}</em></div></th></tr>
+          ${headRow}
+        </thead>
+        <tbody>${shotsOf(d, sc.id).map(rowHtml).join('')}</tbody>
+      </table>
     </section>`;
     const dayHtml = (g) => {
       if (g.day === undefined) return '';
       if (!g.day) return `<h2 class="kx-day is-none"><span>Unscheduled</span><em>${esc(dayMeta(d, null, g.scenes))}</em></h2>`;
       return `<h2 class="kx-day"><span class="kx-dtag">Day ${esc(String(g.day.day_no))}</span><span>${g.day.date ? esc(MPH.date(g.day.date, 'long')) : 'Date not set'}</span><em>${esc(dayMeta(d, g.day, g.scenes))}</em></h2>`;
     };
+    /* A day heading travels with the scene under it. A short scene is tied to the heading in one block that
+       moves to the next page whole; a long one only needs room for its head, which .kx-dgrp reserves by
+       carrying blank page below the heading. Either way no day heading prints alone at the foot of a page. */
+    const dayGroup = (g) => {
+      const head = dayHtml(g);
+      if (!head) return g.scenes.map(sceneHtml).join('');
+      const [first, ...rest] = g.scenes;
+      if (first && !sceneTall(first)) return `<div class="kx-keep">${head}${sceneHtml(first)}</div>${rest.map(sceneHtml).join('')}`;
+      return `<div class="kx-dgrp">${head}</div>${g.scenes.map(sceneHtml).join('')}`;
+    };
 
     /* AI pictures are signed lazily on the page; the print window needs them signed up front */
     const tmp = document.createElement('div');
-    tmp.innerHTML = sections.map((g) => dayHtml(g) + g.scenes.map(sceneHtml).join('')).join('');
+    tmp.innerHTML = sections.map(dayGroup).join('');
     const lazy = [...tmp.querySelectorAll('svg.sk image[data-media]')];
     const signed = lazy.length ? await ctx.api.mediaUrls([...new Set(lazy.map((el) => el.getAttribute('data-media')))]).catch(() => ({})) : {};
-    lazy.forEach((el) => { const url = signed[el.getAttribute('data-media')]; if (url) el.setAttribute('href', url); else el.remove(); });
+    /* On screen a painted frame fills its box and is cropped to do so (xMidYMid slice). On paper nothing may
+       be lost: the frame is fitted whole inside the cell (meet), on the dark ground, like a letterboxed still.
+       The drawing underneath is dropped — it would otherwise show through the bars. */
+    lazy.forEach((el) => {
+      const url = signed[el.getAttribute('data-media')];
+      if (!url) { el.remove(); return; }
+      el.setAttribute('href', url);
+      el.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      const svg = el.closest('svg.sk');
+      if (!svg) return;
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      const art = svg.querySelector('g');
+      if (art) art.remove();
+    });
     const body = tmp.innerHTML;
 
     const setups = new Set(shots.filter((s) => s.setup != null).map((s) => s.scene_id + ':' + s.setup)).size;
@@ -710,7 +758,7 @@
     w.document.close(); w.document.open(); // replace the "Preparing" note
     w.document.write(`<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><title>${esc(title)}</title>${fontLinks}
       <style>
-        @page { size: A4 landscape; margin: 10mm 10mm 15mm; }
+        @page { size: A4 landscape; margin: 10mm 10mm 12mm; }
         :root { --ink: #121212; --ink-2: #4A4744; --paper: #F6EBD9; --rule: #E3D7C3; --teal: #0F5C57; --band: #0A3F3C; --tint: #FAF5EC; }
         html, body { margin: 0; background: #fff; color: var(--ink); font: 400 9pt/1.4 "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .kx-head { display: flex; align-items: flex-end; gap: 8mm; background: var(--band); color: var(--paper); border-radius: 4mm; padding: 6mm 7mm; margin-bottom: 5mm; break-inside: avoid; }
@@ -723,10 +771,13 @@
         .kx-meta b { color: var(--paper); font-weight: 600; }
         .kx-day { display: flex; align-items: baseline; gap: 3mm; margin: 6mm 0 3mm; padding: 2mm 3mm; border-radius: 2mm; background: var(--tint); border-inline-start: 1.2mm solid var(--teal); font: 700 11pt/1.3 "Cairo", sans-serif; break-after: avoid; break-inside: avoid; }
         .kx-day.is-none { border-inline-start-color: var(--rule); color: var(--ink-2); }
+        .kx-dgrp { break-inside: avoid; padding-bottom: ${13 + rowMm}mm; margin-bottom: -${13 + rowMm}mm; }
         .kx-dtag { font: 700 8.5pt "IBM Plex Mono", monospace; color: #fff; background: var(--teal); border-radius: 1.2mm; padding: .8mm 2mm; }
         .kx-day em, .kx-sc em { margin-inline-start: auto; font: 400 8pt "IBM Plex Sans", sans-serif; font-style: normal; color: var(--ink-2); }
         .kx-scene { margin-top: 4mm; }
-        .kx-sc { display: flex; align-items: baseline; gap: 3mm; margin: 0 0 2mm; padding-bottom: 1.6mm; border-bottom: .4mm solid var(--teal); font: 700 10.5pt/1.3 "Cairo", sans-serif; break-after: avoid; }
+        .kx-keep { break-inside: avoid; }
+        .kx-scr th { background: none; border: 0; padding: 0 0 2mm; text-transform: none; letter-spacing: 0; color: var(--ink); }
+        .kx-sc { display: flex; align-items: baseline; gap: 3mm; padding-bottom: 1.6mm; border-bottom: .4mm solid var(--teal); font: 700 10.5pt/1.3 "Cairo", sans-serif; }
         .kx-scn { font: 600 8.5pt "IBM Plex Mono", monospace; color: #fff; background: var(--teal); border-radius: 1.2mm; padding: .6mm 2mm; }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         thead { display: table-header-group; }
@@ -738,28 +789,67 @@
         .mono { font-family: "IBM Plex Mono", monospace; font-size: 8pt; }
         .dim { color: var(--ink-2); }
         .kx-code { font: 700 9pt "IBM Plex Mono", monospace; color: var(--band); }
-        .kx-size { font: 600 7.5pt "IBM Plex Mono", monospace; color: var(--teal); background: #F3ECDF; border-radius: 1mm; padding: .4mm 1.4mm; }
+        .kx-size { font: 600 7.5pt "IBM Plex Mono", monospace; color: var(--teal); background: #F3ECDF; border-radius: 1mm; padding: .4mm 1.4mm;
+            /* Never break the shot size. td sets overflow-wrap: break-word for long
+               descriptions, and in a 13mm column it split "Two-shot" into "Two",
+               "-", "sho", "t" and "Insert" into "Ins", "ert" — each fragment
+               drawing its own chip background, stacked down the cell. Seven rows
+               of the عشوه sheet came out several times the height of their
+               neighbours, which is what made the list look unaligned.
+               The column is 20mm because "Two-shot", the longest size Klaket
+               names, measures 15.5mm at this size plus 2mm of cell padding each
+               side; nowrap in a narrower column would spill instead of wrap. */
+            white-space: nowrap; overflow-wrap: normal; word-break: keep-all; }
         .kx-tick { text-align: center; }
         .kx-box { display: inline-block; width: 3.4mm; height: 3.4mm; line-height: 3.2mm; text-align: center; font-size: 7pt; color: var(--teal); border: .35mm solid var(--teal); border-radius: .8mm; }
         .kx-pic { aspect-ratio: 16 / 9; border-radius: 1.6mm; overflow: hidden; background: var(--band); border: .25mm solid var(--rule); }
         .kx-pic.is-empty { background: #F3ECDF; }
-        .kx-pic svg.sk { width: 100%; height: 100%; display: block; }
+        /* A 3% overscan, so the edge of the picture is the FRAME's edge.
+           The drawings are generated as artwork on paper and several carry a
+           pale paper margin baked into the raster — measured across one
+           export: 5 to 19 px of near-white down one side of four frames in
+           eleven, nothing on the others. At print size that is a 1mm sliver
+           on one side of some frames and not others, which is what made the
+           board look as though the pictures were not sitting squarely in
+           their boxes. scale(1.03) takes 1.46% off each side, which clears the
+           widest margin measured (1.24%) and costs nothing a storyboard frame
+           needs. .kx-pic already clips, and the default transform-origin
+           centres the crop. */
+        .kx-pic svg.sk, .kx-pic img { width: 100%; height: 100%; display: block; transform: scale(1.03); }
         .is-done td { color: var(--ink-2); }
         .is-done .kx-code { text-decoration: line-through; }
-        .c-tick { width: 7mm } .c-pic { width: 25mm } .c-code { width: 14mm } .c-size { width: 12mm } .c-angle { width: 20mm }
-        .c-move { width: 21mm } .c-lens { width: 13mm } .c-subj { width: 29mm } .c-setup { width: 12mm } .c-est { width: 12mm }
-        .kx-foot { position: fixed; bottom: -9mm; left: 0; right: 0; display: flex; align-items: center; gap: 4mm; font-size: 7.5pt; color: var(--ink-2); }
+        .c-tick { width: 7mm } .c-pic { width: 25mm } .c-code { width: 14mm } .c-size { width: 20mm } .c-angle { width: 20mm }
+        .c-move { width: 21mm } .c-lens { width: 13mm } .c-subj { width: 29mm } .c-setup { width: 14mm } .c-est { width: 12mm }
+        /* no description column: spend the room on a picture worth looking at, and widen the rest to match */
+        .nd .c-tick { width: 8mm } .nd .c-pic { width: 36mm } .nd .c-code { width: 16mm } .nd .c-size { width: 20mm }
+        .nd .c-angle { width: 26mm } .nd .c-move { width: 30mm } .nd .c-lens { width: 18mm }
+        .nd .c-setup { width: 14mm } .nd .c-est { width: 14mm }
+        /* The whole sheet is one table so its <tfoot> can carry the footer: a table footer group is drawn at
+           the foot of every page AND its height is held back from the flow, so the wordmark is on every page
+           and never lands on a row. A fixed footer cannot do this — Chrome clips a fixed box to the page area
+           and wraps anything below it onto the top of the next page, over the content. */
+        .kx-sheet { width: 100%; border-collapse: collapse; }
+        .kx-sheet > tfoot { display: table-footer-group; }
+        .kx-sheet > tbody > tr, .kx-sheet > tfoot > tr { break-inside: auto; }
+        .kx-sheet > tbody > tr > td, .kx-sheet > tfoot > tr > td { padding: 0; border: 0; break-inside: auto; }
+        .kx-foot { display: flex; align-items: center; gap: 4mm; padding-top: 3mm; font-size: 7.5pt; color: var(--ink-2); }
         .kx-foot img { height: 4mm; width: auto; }
         .kx-foot span:last-child { margin-inline-start: auto; }
       </style></head>
-      <body>
+      <body class="${opts.desc ? '' : 'nd'}">
+        <table class="kx-sheet">
+        <tfoot><tr><td>
+          <footer class="kx-foot"><img src="${esc(base)}brand/klaket-wordmark-ink.svg" alt="Klaket"><span dir="auto">${esc(p.title)} · Shot list${opts.mode === 'order' ? ' · shooting order' : ''}</span><span>${esc(MPH.api.publicHost())} · Exported ${esc(when)}</span></footer>
+        </td></tr></tfoot>
+        <tbody><tr><td>
         <header class="kx-head">
           <img src="${esc(base)}brand/klaket-wordmark-cream.svg" alt="Klaket">
           <div class="kx-ti"><div class="kx-eye">Shot list</div><h1 dir="auto">${esc(p.title)}</h1>${sub ? `<div class="kx-sub" dir="auto">${esc(sub)}</div>` : ''}</div>
           <div class="kx-meta"><b>${esc(plural(shots.length, 'shot'))}</b> · ${esc(plural(sceneCount, 'scene'))}<br>${setups ? `${esc(plural(setups, 'setup'))} · ` : ''}${est ? `${esc(fmtMin(est))} on camera · ` : ''}${esc(when)}</div>
         </header>
         ${body}
-        <footer class="kx-foot"><img src="${esc(base)}brand/klaket-wordmark-ink.svg" alt="Klaket"><span dir="auto">${esc(p.title)} · Shot list${opts.mode === 'order' ? ' · shooting order' : ''}</span><span>Exported ${esc(when)}</span></footer>
+        </td></tr></tbody>
+        </table>
       </body></html>`);
     w.document.close();
     const ready = w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve();
@@ -806,7 +896,7 @@
     async load(ctx) {
       const pid = ctx.production.id;
       const [scenes, shots, days, pending] = await Promise.all([
-        ctx.sb.from('active_scenes').select('id, num, heading, location, sort, shoot_day_id, day_sort').eq('production_id', pid),
+        ctx.sb.from('active_scenes').select('id, num, heading, int_ext, day_night, location, sort, shoot_day_id, day_sort').eq('production_id', pid),
         ctx.sb.from('shots').select('*').eq('production_id', pid),
         ctx.sb.from('shoot_days').select('id, day_no, date, location, crew_call').eq('production_id', pid),
         ctx.canEdit ? ctx.api.pending.list(pid, 'shots') : [],

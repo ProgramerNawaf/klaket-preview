@@ -150,7 +150,7 @@
           ${D.footer.columns.map((c) => `
             <nav class="fend__col" aria-label="${c.title}">
               <h4>${c.title}</h4>
-              <ul>${c.links.map(([t, h]) => `<li><a href="${h}">${t}</a></li>`).join('')}</ul>
+              <ul>${c.links.map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).join('')}</ul>
             </nav>`).join('')}
         </div>
         <p class="fend__legal">${D.footer.legal}</p>

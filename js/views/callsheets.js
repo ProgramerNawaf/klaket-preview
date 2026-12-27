@@ -354,7 +354,7 @@
         <footer class="cs-doc-foot">
           ${meta.klaket ? `<span class="cs-kl-brand"><img src="${esc(meta.klaket)}" alt="Klaket" width="54" height="34"></span>` : ''}
           <span>v${esc(meta.version)} · ${esc(TEMPLATES.find((x) => x.id === tpl).label.toLowerCase())} sheet${draft ? ' · draft, not shared' : meta.published_at ? ` · published ${esc(MPH.date(meta.published_at, 'long'))} ${esc(MPH.date(meta.published_at, 'time'))}` : ''}</span>
-          <span>Confirm your attendance from the link you received</span>
+          <span>Confirm your attendance from the link you received · ${esc(MPH.api.publicHost())}</span>
         </footer>
       </article>`;
   }
@@ -399,9 +399,12 @@
   /* ------------------------------------------------------------ list */
   function renderList(ctx, d) {
     const { ui, production: p } = ctx;
+    /* One bubble for the screen, not one a day: it appears only when every shoot day has a sheet out. */
+    const sent = new Set(d.sheets.filter((s) => s.status === 'published').map((s) => s.shoot_day_id)).size;
     const head = ui.pageHead({
       eyebrow: 'Shoot', title: 'Call Sheets',
       sub: 'One sheet per shoot day, built from the stripboard and Crew & Talent. Crew open it by link, no account needed, and confirm in one tap.',
+      actions: d.days.length && sent === d.days.length ? ui.bubble('callsheet', 'teal') : '',
     });
     if (!d.days.length) {
       return `<div class="page">${head}
@@ -821,14 +824,14 @@
         try {
           const versions = d.sheets.filter((s) => s.shoot_day_id === sheet.shoot_day_id);
           const existing = versions.find((s) => s.status === 'draft');
-          if (existing) { location.hash = `#p.${pid}.callsheets.${existing.id}`; return; }
+          if (existing) { MPH.go(`p.${pid}.callsheets.${existing.id}`); return; }
           const maxV = versions.reduce((m, s) => Math.max(m, s.version), 0);
           const row = api.must(await sb.from('call_sheets').insert({
             production_id: pid, shoot_day_id: sheet.shoot_day_id, version: maxV + 1, status: 'draft',
             content: { edits: clone((sheet.content && sheet.content.edits) || {}) },
           }).select('id').single());
           ctx.toast(`Draft v${maxV + 1} started from v${sheet.version}`, 'file-plus-2');
-          location.hash = `#p.${pid}.callsheets.${row.id}`;
+          MPH.go(`p.${pid}.callsheets.${row.id}`);
         } catch (ex) { el.disabled = false; throw ex; }
       }
 

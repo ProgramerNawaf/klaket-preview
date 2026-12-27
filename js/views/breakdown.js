@@ -11,6 +11,15 @@
   const AUTO = 0.9;    // accepted on arrival
   const RUNS = {};     // scriptId -> { started, done, error, stage, onDone, promise }  (runs live as long as the tab)
   const AUTO_USED = {};
+  /* The Script Agent (write/regenerate the whole script, run-agent.ts's generate_script) is a different agent
+     from the breakdown above — RUNS tags an existing script's elements and runs entirely in this tab; the
+     Script Agent writes a new version on the server and can take minutes. Before issue 56, this screen (shown
+     the moment any version exists) never looked at agent_jobs for it at all: no banner, no poll, no toast —
+     only a reload told you. SCRIPT_JOB_SEEN remembers which running jobs this tab has actually watched, so a
+     job that was already 'done' on arrival (nothing to report) never fires a toast, only one finishing live. */
+  const SCRIPT_JOB_SEEN = new Set();
+  const SCRIPT_JOB_ACTIVE = new Set(['queued', 'waiting', 'running']);
+  const scriptJobBusy = (d) => !!(d.scriptJob && SCRIPT_JOB_ACTIVE.has(d.scriptJob.status));
   const META_KEY = 'mph.platform.bdmeta';
   const STATUS = [
     'Reading the script',
@@ -31,6 +40,10 @@
   };
 
   const K = () => MPH.scriptKit;
+  /* a tag the AI accepted on arrival, before anyone saw it (startRun, below): ai, already accepted, and at
+     or above the auto-accept threshold. A suggestion later accepted by hand never clears that confidence
+     bar while still carrying status 'suggested' at save time, so this reads back cleanly from the row alone. */
+  const isAutoAccepted = (el) => !!(el.ai && el.status === 'accepted' && (Number(el.confidence) || 0) >= AUTO);
   const catLabel = (id) => (MPH.ui.cat(id) || {}).label || id;
   const catIdx = (id) => MPH.ui.CATEGORIES.findIndex((c) => c.id === id);
   const pct = (c) => Math.round((Number(c) || 0) * 100);
@@ -55,7 +68,7 @@
 
   const uiState = (ctx, d) => {
     const all = (ctx.state.bdUI = ctx.state.bdUI || {});
-    const u = (all[ctx.production.id] = all[ctx.production.id] || { scene: null, filter: null, view: 'scene' });
+    const u = (all[ctx.production.id] = all[ctx.production.id] || { scene: null, filter: null, view: 'scene', showZero: false });
     if (d && d.scenes.length && !d.scenes.some((s) => s.id === u.scene)) u.scene = d.scenes[0].id;
     return u;
   };
@@ -340,14 +353,40 @@
     const { ui } = ctx;
     const s = VERS.script;
     const st = DECISION[s.status] || DECISION.draft;
-    const open = ['draft', 'sent'].includes(s.status) && s.id === VERS.list[VERS.list.length - 1].id && ctx.canEdit && ctx.canSeeInternal;
+    // there is no client decision to show or to act on until the production names a client
+    const hasClient = MPH.hasClient(ctx.production);
+    const open = hasClient && ['draft', 'sent'].includes(s.status) && s.id === VERS.list[VERS.list.length - 1].id && ctx.canEdit && ctx.canSeeInternal;
     const who = MPH.approve.decidedLine(s);
+    /* The Script tab can reach two milestones: the client approving the script, and the breakdown having
+       nothing left to review. The guide allows one talking bubble a screen, so the larger one speaks — the
+       client's approval — and the breakdown's own "scene ready" takes the screen only before that. */
+    const word = s.status === 'approved' ? 'script' : VERS.settled ? 'scene' : '';
     return `<div class="bd-approval row wrap" style="gap:10px;align-items:center;margin:-4px 0 12px">
-      ${ui.pill(st[0], st[1], st[2])}${who ? `<span class="small muted">${who}</span>` : ''}${s.client_note ? `<span class="small" dir="auto">“${esc(s.client_note)}”</span>` : ''}
+      ${word ? ui.bubble(word, 'teal') : ''}${hasClient ? ui.pill(st[0], st[1], st[2]) : ''}${who ? `<span class="small muted">${who}</span>` : ''}${s.client_note ? `<span class="small" dir="auto">“${esc(s.client_note)}”</span>` : ''}
       <span class="spacer"></span>
       ${open ? `<button class="btn btn-sm btn-ghost" data-bd-approve="email">${ui.icon('mail')}Email for approval</button><button class="btn btn-sm btn-primary" data-bd-approve="behalf">${ui.icon('badge-check')}Approve on behalf of the client</button>` : ''}</div>`;
   };
-  const head = (ctx, sub, actions = '') => ctx.ui.pageHead({ eyebrow: 'Pre-production · Script', title: 'Script breakdown', sub, actions }) + versionBar(ctx);
+  /* The Script tab is two screens now: Write (the screenplay editor, views/script.js) and Breakdown (this one).
+     They read and write the same script version, so a writer can move between the page and its tags freely. */
+  const modeOf = (ctx) => (ctx.state.scMode === 'write' ? 'write' : 'breakdown');
+  const modeTabs = (ctx) => {
+    const m = modeOf(ctx);
+    return `<div class="seg sc-mode" role="tablist" aria-label="Script view">
+      <button role="tab" aria-selected="${m === 'write'}" class="${m === 'write' ? 'on' : ''}" data-sc-mode="write">${ctx.ui.icon('pen-line')}Write</button>
+      <button role="tab" aria-selected="${m === 'breakdown'}" class="${m === 'breakdown' ? 'on' : ''}" data-sc-mode="breakdown">${ctx.ui.icon('list-tree')}Breakdown</button>
+    </div>`;
+  };
+  /* progress + ETA for the Script Agent job, the same visual language as the breakdown's own run (above) and
+     as script.js's agentNote() for a brand-new v1 — but watching agent_jobs itself, not RUNS, since this is
+     the other agent. Elapsed time is read from the job row, which this screen polls for while busy (mount). */
+  function scriptJobNote(ctx, d) {
+    if (!scriptJobBusy(d)) return '';
+    const { ui } = ctx;
+    const secs = Math.max(0, Math.floor((Date.now() - Date.parse(d.scriptJob.created_at)) / 1000));
+    const elapsed = secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${secs} s`;
+    return `<div class="callout info bd-sc-job">${ui.spinner()}<span class="small grow"><span class="strong">The Script Agent is writing the script.</span> <span class="num">${elapsed}</span> so far · usually a few minutes. You’ll get a toast here the moment the new version lands, wherever you are in Klaket meanwhile.</span></div>`;
+  }
+  const head = (ctx, d, sub, actions = '') => ctx.ui.pageHead({ eyebrow: 'Pre-production · Script', title: 'Script breakdown', sub, actions: modeTabs(ctx) + actions }) + versionBar(ctx) + scriptJobNote(ctx, d);
 
   function sourceLine(s) {
     if (s.source_type === 'pdf') return `PDF · ${esc(K().fileName(s.file_path))}`;
@@ -362,20 +401,23 @@
       ${actions ? `<div class="toolbar"><button class="btn btn-sm btn-outline" data-a="retry">${ctx.ui.icon('rotate-ccw')}Retry</button><button class="btn btn-sm btn-ghost" data-a="dismiss">Dismiss</button></div>` : ''}
     </div>`;
 
+  /* a real, prominent processing state (not a thin callout above an empty page) — same visual language as
+     writingPage() in views/script.js (issue 18). Closing the tab does stop it (the fetch lives in this page's
+     JS, nowhere else), but switching to another screen in the app does not: the run (startRun) keeps going
+     in memory and saves and toasts on its own whether this root is still mounted or not — so the copy says
+     the one thing that's actually load-bearing, once. */
   function runningPage(ctx, d) {
     const { ui } = ctx;
     return `
       <div class="page bd-page">
-        ${head(ctx, `${esc(ctx.production.title)} · script v${d.script.version} · ${sourceLine(d.script)}`)}
+        ${head(ctx, d, `${esc(ctx.production.title)} · script v${d.script.version} · ${sourceLine(d.script)}`)}
         <section class="panel bd-run">
           <div class="bd-run-orb" aria-hidden="true"><span class="bd-run-ring"></span>${ui.icon('sparkles')}</div>
-          <div class="grow stack" style="gap:10px;min-width:0">
-            <span class="h2">Breaking down script v${d.script.version}</span>
-            <span class="bd-run-line" data-line aria-live="polite">Reading the script…</span>
-            <div class="bar bd-run-bar"><span data-prog style="width:4%"></span></div>
-            <span class="small muted"><span class="num strong" data-elapsed>0 s</span> elapsed · this usually takes 20 to 90 seconds.</span>
-            <span class="tiny faint">Keep this tab open. You can work in other screens meanwhile; the breakdown saves itself when it’s done.</span>
-          </div>
+          <span class="h2">Breaking down script v${d.script.version}</span>
+          <span class="bd-run-line" data-line aria-live="polite">Reading the script…</span>
+          <div class="bar bd-run-bar"><span data-prog style="width:4%"></span></div>
+          <span class="small muted"><span class="num strong" data-elapsed>0 s</span> elapsed · this usually takes 20 to 90 seconds.</span>
+          <span class="tiny faint">Don’t close this tab until it finishes — you’ll get a toast here the moment it’s ready, wherever you go in Klaket meanwhile.</span>
         </section>
         ${d.scenes.length ? `<div class="callout info">${ui.icon('info')}<span class="small">Your current breakdown stays as it is until the new one is ready. If the run fails, nothing changes.</span></div>` : ''}
       </div>`;
@@ -392,7 +434,7 @@
     const elsewhere = !run && isRecentRun(s);
     return `
       <div class="page bd-page">
-        ${head(ctx, `${esc(p.title)} · script v${s.version}`)}
+        ${head(ctx, d, `${esc(p.title)} · script v${s.version}`)}
         ${failedMsg ? failCallout(ctx, failedMsg, false) : ''}
         ${elsewhere ? `<div class="callout info">${ui.icon('loader')}<div class="grow small">A breakdown of v${s.version} started at ${MPH.date(s.breakdown_at, 'time')}, in another tab or by someone on your team. It usually finishes within two minutes.</div>
           <button class="btn btn-sm btn-outline" data-a="check">${ui.icon('refresh-cw')}Check again</button></div>` : ''}
@@ -428,6 +470,7 @@
             <span class="bd-aistat"><span class="num">${d.scenes.length}</span> ${d.scenes.length === 1 ? 'scene' : 'scenes'}</span>
             <span class="bd-aistat"><span class="num">${all.length}</span> ${all.length === 1 ? 'element' : 'elements'}</span>
             <span class="bd-aistat ${pending.length ? 'warn' : 'ok'}"><span class="num">${pending.length}</span> to review</span>
+
             ${meta.runtime ? `<span class="bd-aistat" title="Runtime from the script’s timecodes, or the AI’s estimate">${ui.icon('timer')}<span class="num">${clock(meta.runtime)}</span> runtime</span>` : ''}
             ${s.language ? `<span class="bd-aistat">${esc(K().LANG[s.language] || s.language)}</span>` : ''}
             ${s.breakdown_at && s.breakdown_status === 'done' ? `<span class="tiny faint">${MPH.date(s.breakdown_at)} · ${MPH.date(s.breakdown_at, 'time')}</span>` : ''}
@@ -447,6 +490,9 @@
     const pool = u.view === 'scene' ? cur.elements : d.scenes.flatMap((s) => s.elements);
     const counts = {};
     pool.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
+    // most scenes only call for a handful of departments; collapsing the rest (issue 72) still leaves a way
+    // to reach one — a producer may want to add an element to a category that's currently empty.
+    const zero = ui.CATEGORIES.filter((c) => !counts[c.id]);
     return `
       <nav class="bd-nav" aria-label="Scenes and categories">
         <div class="panel flush">
@@ -469,10 +515,11 @@
         </div>
         <div class="panel flush">
           <header class="panel-head">${ui.icon('tags')}<h3 class="h3">Elements</h3><span class="tiny faint">${u.view === 'scene' ? `Sc. ${esc(cur.num)}` : 'All scenes'}</span></header>
-          <div class="bd-cats">
+          <div class="bd-cats${u.showZero ? ' bd-show-zero' : ''}">
             <button class="bd-cat ${!u.filter ? 'on' : ''}" data-a="filter" data-cat=""><span class="bd-cat-dot all"></span><span class="grow">All elements</span><span class="num tiny">${pool.length}</span></button>
             ${ui.CATEGORIES.map((c) => `<button class="bd-cat cat-${c.id} ${u.filter === c.id ? 'on' : ''} ${counts[c.id] ? '' : 'zero'}" data-a="filter" data-cat="${c.id}" aria-pressed="${u.filter === c.id}"><span class="bd-cat-dot"></span><span class="grow truncate">${esc(c.label)}</span><span class="num tiny">${counts[c.id] || 0}</span></button>`).join('')}
           </div>
+          ${zero.length ? `<button class="bd-cat-toggle" data-a="toggle-zero">${ui.icon(u.showZero ? 'chevron-up' : 'chevron-down')}${u.showZero ? 'Hide empty categories' : `Show ${zero.length} empty ${zero.length === 1 ? 'category' : 'categories'}`}</button>` : ''}
         </div>
       </nav>`;
   }
@@ -510,6 +557,7 @@
     const { ui } = ctx;
     const sug = el.status === 'suggested';
     const conf = el.confidence != null ? pct(el.confidence) : null;
+    const autoAcc = !sug && isAutoAccepted(el);
     return `
       <div class="bd-el ${sug ? 'is-sug' : ''}" data-id="${el.id}" id="bd-el-${el.id}">
         <span class="bd-el-dot cat-${el.category}" aria-hidden="true"></span>
@@ -519,7 +567,8 @@
             ${el.qty > 1 ? `<span class="bd-qty num">×${el.qty}</span>` : ''}
             ${el.ai && !el.source_quote ? `<span class="bd-src bd-implied" title="${esc(el.reason || 'Implied by the scene rather than written in it')}">Implied</span>` : ''}
             ${!el.ai ? '<span class="bd-flag">Added by you</span>' : ''}
-            ${!sug && el.ai && conf != null ? `<span class="bd-conf tiny faint num" title="${esc(`AI confidence${el.reason ? ': ' + el.reason : ''}`)}">${conf}%</span>` : ''}
+            ${autoAcc ? `<span class="bd-auto tiny" title="${esc(`${el.reason || 'Accepted automatically.'} It was accepted on arrival because it crossed the ${pct(AUTO)}% confidence bar, before anyone reviewed it.`)}">${ui.icon('zap')}Auto-accepted at ${conf}%</span>`
+              : !sug && el.ai && conf != null ? `<span class="bd-conf tiny faint num" title="${esc(`AI confidence${el.reason ? ': ' + el.reason : ''}`)}">${conf}%</span>` : ''}
           </div>
           ${sug ? `
             <div class="bd-why">${ui.aiBadge(conf != null ? `${conf}%` : 'AI')}<span dir="auto">${esc(el.reason || 'Suggested by the AI.')}</span></div>
@@ -644,9 +693,15 @@
       const mk = marksFor(cur, u.filter);
       body = `<div class="bd-layout">${navHtml(ctx, d, u, cur)}${scriptPane(ctx, d, cur, mk)}${sheetHtml(ctx, cur, u, mk.found)}</div>`;
     }
+    // the subtitle used to claim this unconditionally, but anything that landed at or above AUTO was already
+    // accepted before anyone saw it (startRun) — say what's actually true instead of what we'd like to be true.
+    const anyAutoAccepted = d.scenes.some((s) => s.elements.some((e) => isAutoAccepted(e)));
+    const claim = anyAutoAccepted
+      ? `tags at ${pct(AUTO)}% confidence or more were accepted on arrival; the rest wait for your yes`
+      : 'every AI tag waits for your yes';
     return `
       <div class="page bd-page">
-        ${head(ctx, `${esc(p.title)} · script v${d.script.version} · every AI tag waits for your yes`, `
+        ${head(ctx, d, `${esc(p.title)} · script v${d.script.version} · ${claim}`, `
           <div class="seg" role="tablist" aria-label="Breakdown view">${views.map(([id, l, ic]) => `<button class="${id === u.view ? 'on' : ''}" role="tab" aria-selected="${id === u.view}" data-a="view" data-v="${id}">${ui.icon(ic)}${l}</button>`).join('')}</div>
           ${ctx.canEdit ? `<button class="btn btn-outline btn-sm" data-a="rerun">${ui.icon('refresh-cw')}Re-run breakdown</button>` : ''}`)}
         ${run && run.error ? failCallout(ctx, run.error, ctx.canEdit)
@@ -775,15 +830,22 @@
       const want = K().state(ctx).ver;
       // the versions, and the chosen one (else the latest) with its scenes and their elements embedded
       const pick = (ver) => { const q = sb.from('scripts').select('*, scenes(*, elements(*))').eq('production_id', pid); return (ver ? q.eq('version', ver) : q.order('version', { ascending: false })).limit(1); };
-      const [listRes, pickRes] = await Promise.all([
+      // the Script Agent's own latest job (issue 56): a different agent from the breakdown's RUNS, so this
+      // is its own query, same shape as script.js's agentState() for a brand-new v1
+      const jobQuery = !ctx.isClient && ctx.canSeeInternal
+        ? sb.from('agent_jobs').select('id, status, created_at').eq('production_id', pid).eq('agent', 'script').order('created_at', { ascending: false }).limit(1).maybeSingle()
+        : Promise.resolve({ data: null });
+      const [listRes, pickRes, jobRes] = await Promise.all([
         sb.from('scripts').select('id, version, title, locked').eq('production_id', pid).order('version'),
         pick(want),
+        jobQuery,
       ]);
       const list = api.must(listRes);
       let script = api.must(pickRes)[0] || null;
       if (!script && want) script = api.must(await pick(null))[0] || null; // the remembered version was deleted
+      const scriptJob = (jobRes && jobRes.data) || null;
       // no script yet: the add-the-script page
-      if (!script) return { script: null, scenes: [], older: 0, list, add: await MPH.views['script-add'].load(ctx) };
+      if (!script) return { script: null, scenes: [], older: 0, list, scriptJob, add: await MPH.views['script-add'].load(ctx) };
       const scenes = (script.scenes || []).sort((a, b) => (a.sort || 0) - (b.sort || 0));
       delete script.scenes;
       scenes.forEach((s) => { s.elements = (s.elements || []).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))); });
@@ -792,12 +854,23 @@
         const { count } = await sb.from('scenes').select('id', { count: 'exact', head: true }).eq('production_id', pid).neq('script_id', script.id);
         older = count || 0;
       }
-      return { script, scenes, older, list, latest: list[list.length - 1] };
+      return { script, scenes, older, list, latest: list[list.length - 1], scriptJob };
     },
 
     render(ctx, d) {
       if (!d.script) return MPH.views['script-add'].render(ctx, d.add);
-      VERS = { list: d.list, script: d.script };
+      /* settled: the breakdown has elements and none are still suggestions. Carried here because the version
+         bar and its approval row are drawn from VERS alone, without the loaded data in scope. */
+      const allEls = (d.scenes || []).flatMap((x) => x.elements || []);
+      VERS = { list: d.list, script: d.script, settled: allEls.length > 0 && !allEls.some((e) => e.status === 'suggested') };
+      if (modeOf(ctx) === 'write' && MPH.scriptWriter) {
+        const words = MPH.scriptKit.words(d.script.raw_text || '');
+        return `<div class="page sc-page">${ctx.ui.pageHead({
+          eyebrow: 'Pre-production · Script', title: 'Script',
+          sub: `v${ctx.esc(d.script.version)} · ${words.toLocaleString('en-US')} words`,
+          actions: modeTabs(ctx),
+        })}${versionBar(ctx)}${scriptJobNote(ctx, d)}${MPH.scriptWriter.html(ctx, d)}</div>`;
+      }
       const run = RUNS[d.script.id];
       if (run && !run.done) return runningPage(ctx, d);
       if (!d.scenes.length) return startPage(ctx, d, run);
@@ -805,16 +878,49 @@
     },
 
     mount(root, ctx, d) {
-      const script = d.script;
-      if (!script) return MPH.views['script-add'].mount(root, ctx, d.add);
-      // the version bar
+      root.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sc-mode]');
+        if (!b) return;
+        const next = b.dataset.scMode;
+        if (next === modeOf(ctx)) return;
+        // anything typed is written before the screen changes under it
+        Promise.resolve(MPH.scriptWriter && MPH.scriptWriter.flush ? MPH.scriptWriter.flush() : null)
+          .finally(() => { ctx.state.scMode = next; ctx.reload(); });
+      });
+      /* The version bar, bound before either mode takes over: Write renders it too, and an approved version's own
+         notice tells the writer to start a new one — so the button it points at has to work from that screen. */
       root.addEventListener('click', (e) => {
         const v = e.target.closest('[data-bd-ver]');
         if (v) { K().state(ctx).ver = Number(v.dataset.bdVer); ctx.reload(); return; }
         if (e.target.closest('[data-bd-newver]')) return K().newVersion(ctx, { latest: d.latest });
         const ap = e.target.closest('[data-bd-approve]');
-        if (ap) MPH.approve[ap.dataset.bdApprove === 'email' ? 'email' : 'onBehalf'](ctx, { type: 'script', id: script.id, title: `Script v${script.version}` });
+        if (ap && d.script) MPH.approve[ap.dataset.bdApprove === 'email' ? 'email' : 'onBehalf'](ctx, { type: 'script', id: d.script.id, title: `Script v${d.script.version}` });
       });
+
+      /* The Script Agent job (issue 56): independent of Write/Breakdown mode, and of whether a script already
+         existed when the job started — script-add's own poll (issue 18) only fires on the "no script yet"
+         page, which is gone the moment v1 lands. While it's busy, poll on the same cadence as script-add;
+         once it lands, the next load() picks up the new version on its own and this fires the toast once,
+         only for a job this tab actually watched running (never for one that was already done on arrival). */
+      if (d.script) {
+        const pid0 = ctx.production.id;
+        if (scriptJobBusy(d)) {
+          SCRIPT_JOB_SEEN.add(d.scriptJob.id);
+          setTimeout(() => {
+            if (!document.body.contains(root)) return;
+            if (!location.hash.startsWith(`#p.${pid0}.script`) && !location.hash.startsWith(`#p.${pid0}.breakdown`)) return;
+            ctx.reload();
+          }, 7000);
+        } else if (d.scriptJob && d.scriptJob.status === 'done' && SCRIPT_JOB_SEEN.has(d.scriptJob.id)) {
+          SCRIPT_JOB_SEEN.delete(d.scriptJob.id);
+          const latest = d.list[d.list.length - 1];
+          ctx.toast(latest ? `Script v${latest.version} is ready` : 'A new script version is ready', 'sparkles');
+        }
+      }
+
+      if (modeOf(ctx) === 'write' && MPH.scriptWriter) { MPH.scriptWriter.mount(root, ctx, d); return; }
+      const script = d.script;
+      if (!script) return MPH.views['script-add'].mount(root, ctx, d.add);
       const { sb, api, ui } = ctx;
       const pid = ctx.production.id;
       const u = uiState(ctx, d);
@@ -968,6 +1074,7 @@
             if (lay && lay.getBoundingClientRect().top < 0) lay.scrollIntoView({ block: 'start' });
           }
           else if (a === 'filter') { const c = b.dataset.cat || null; u.filter = u.filter === c ? null : c; repaint(); }
+          else if (a === 'toggle-zero') { u.showZero = !u.showZero; repaint(); }
           else if (a === 'locate') {
             const target = root.querySelector(`.bd-body .hl[data-ids~="${id}"]`);
             if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); pulse(target, 'bd-ping'); }

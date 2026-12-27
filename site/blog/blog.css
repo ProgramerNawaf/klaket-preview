@@ -240,3 +240,9 @@
 }
 .post__back { color: var(--muted); font-size: var(--t-sm); transition: color var(--d-fast) var(--e-out); }
 .post__back:hover { color: var(--text); }
+
+/* Same again for the one link a reader leaves a post by. */
+@media (max-width: 760px) {
+  .post__back { position: relative; display: inline-block; }
+  .post__back::after { content: ''; position: absolute; inset: -13px -12px; }
+}

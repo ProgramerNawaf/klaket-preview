@@ -323,11 +323,121 @@
     </svg>`;
   }
 
-  const PICS = { callsheet, board, breakdown, approvals, brief, shots };
+  /* ------------------------------------------------- the crew side's own two
+     Four of the six drawings above are as true for a freelancer as for a
+     producer: the call sheet is the one they open, the board is the schedule
+     they are booked on, the shot list is what the day runs off, and the
+     approval panel is the shape of accepting work. The other two are a
+     producer's screens, so the crew page gets these instead rather than
+     captioning a brief as though a gaffer wrote one. */
+
+  /* The profile, drawn as the card a house actually sees: the face leads, the
+     headline role sits under the name, and the credits carry the only thing
+     that separates this from a CV, which is who says they are true. */
+  function crProfile() {
+    const credits = [['SUMMER CAMPAIGN', 'VERIFIED'], ['NIGHT SHIFT', 'VERIFIED'], ['ROADS', 'SELF']];
+    return `<svg viewBox="${VB}" aria-hidden="true">
+      <rect width="320" height="240" class="p-deep"/>
+      <rect x="18" y="12" width="284" height="216" rx="6" class="p-paper"/>
+
+      <circle cx="56" cy="52" r="24" class="p-teal"/>
+      <text x="56" y="57" font-size="15" text-anchor="middle" class="p-paper">MD</text>
+      ${tick(74, 70, 8)}
+
+      <text x="92" y="44" font-size="12" class="p-ink">MAJED AL-DOSSARY</text>
+      <text x="92" y="57" font-size="7.5" class="p-teal">GAFFER</text>
+      <text x="92" y="70" font-size="6.5" class="p-ink" fill-opacity=".55">RIYADH · TRAVELS · 9 YEARS</text>
+
+      <rect x="244" y="34" width="46" height="18" rx="4" class="p-teal" fill-opacity=".16"/>
+      <text x="267" y="46" font-size="9" text-anchor="middle" class="p-teal-deep">4.8</text>
+      <text x="267" y="60" font-size="5.5" text-anchor="middle" class="p-ink" fill-opacity=".5">12 RATINGS</text>
+
+      ${tag(34, 88, 54, 'GAFFER', 'p-teal')}
+      ${tag(94, 88, 62, 'ELECTRICIAN', 'p-teal')}
+      ${tag(162, 88, 46, 'BEST BOY', 'p-teal')}
+
+      <rect x="34" y="112" width="120" height="68" rx="4" class="p-ink" fill-opacity=".08"/>
+      <path d="M84 138l22 12-22 12z" class="p-teal-deep"/>
+      <text x="34" y="190" font-size="5.5" class="p-ink" fill-opacity=".5">SHOWREEL · 1:12</text>
+
+      <text x="170" y="118" font-size="6" class="p-teal">CREDITS</text>
+      <rect x="170" y="121" width="120" height="1" class="p-ink" fill-opacity=".2"/>
+      ${credits.map(([name, kind], i) => `
+        <text x="170" y="${137 + i * 17}" font-size="6.5" class="p-ink" fill-opacity=".8">${name}</text>
+        ${kind === 'VERIFIED'
+          ? `<rect x="252" y="${130 + i * 17}" width="38" height="9" rx="4.5" class="p-teal" fill-opacity=".18"/>
+             <text x="271" y="${137 + i * 17}" font-size="5" text-anchor="middle" class="p-teal-deep">VERIFIED</text>`
+          : `<text x="290" y="${137 + i * 17}" font-size="5" text-anchor="end" class="p-ink" fill-opacity=".4">SELF</text>`}`).join('')}
+    </svg>`;
+  }
+
+  /* The month. A calendar is the only honest way to draw availability: the
+     days you blocked, the days a job already took, and the strip underneath
+     that answers the only question a house is asking, which is whether you are
+     free on theirs. */
+  function crDates() {
+    const busy = [9, 10, 23];
+    const booked = [15, 16, 17];
+    const cell = (d, i) => {
+      const x = 34 + (i % 7) * 37;
+      const y = 92 + Math.floor(i / 7) * 26;
+      const isB = busy.includes(d), isK = booked.includes(d);
+      const cls = isK ? 'p-teal' : isB ? 'p-signal' : 'p-ink';
+      const op = isK ? '.85' : isB ? '.22' : '.06';
+      return `<rect x="${x}" y="${y}" width="31" height="21" rx="3" class="${cls}" fill-opacity="${op}"/>
+        ${isB ? `<rect x="${x}" y="${y}" width="31" height="21" rx="3" fill="none" class="s-signal" stroke-width="1" stroke-dasharray="3 2"/>` : ''}
+        <text x="${x + 15.5}" y="${y + 14}" font-size="7.5" text-anchor="middle"
+              class="${isK ? 'p-paper' : 'p-ink'}" fill-opacity="${isK ? '1' : '.6'}">${d}</text>`;
+    };
+    return `<svg viewBox="${VB}" aria-hidden="true">
+      <rect width="320" height="240" class="p-deep"/>
+      <rect x="18" y="12" width="284" height="216" rx="6" class="p-paper"/>
+
+      <text x="34" y="38" font-size="11" class="p-ink">MARCH</text>
+      <text x="290" y="38" font-size="7" text-anchor="end" class="p-ink" fill-opacity=".5">YOUR MONTH</text>
+      <rect x="34" y="46" width="256" height="1.5" class="p-ink" fill-opacity=".8"/>
+
+      ${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) =>
+        `<text x="${49.5 + i * 37}" y="${66}" font-size="6" text-anchor="middle" class="p-ink" fill-opacity=".4">${d}</text>`).join('')}
+
+      ${Array.from({ length: 28 }, (_, i) => cell(i + 1, i)).join('')}
+
+      <rect x="34" y="196" width="256" height="22" rx="4" class="p-teal" fill-opacity=".12"/>
+      ${tick(48, 207, 7)}
+      <text x="62" y="210" font-size="7" class="p-teal-deep">FREE ON 12 TO 15 MARCH</text>
+      <rect x="236" y="201" width="10" height="12" rx="2" class="p-signal" fill-opacity=".22"/>
+      <text x="252" y="210" font-size="5.5" class="p-ink" fill-opacity=".5">BUSY</text>
+    </svg>`;
+  }
+
+  const PICS = { callsheet, board, breakdown, approvals, brief, shots,
+                 'cr-profile': crProfile, 'cr-dates': crDates };
 
   const ARROW = (dir) => `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <path d="${dir < 0 ? 'M13 8H2M6 4L2 8l4 4' : 'M3 8h11M10 4l4 4-4 4'}"
       stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+  /* The audience swap rewrites text nodes, and the card illustration is not
+     one: it is markup chosen by f.key, and the keys are not merely different
+     between the two sides, they are different subjects — production runs
+     brief / breakdown / shots, crew runs cr-profile / cr-dates. Swapping only
+     the words would caption a storyboard with "Your dates".
+
+     PICS already holds both sets, so this repaints the picture and the label
+     that describes it. The <article> survives, because the rail's scroll
+     observer and its GSAP timeline are bound to it. */
+  if (window.KLSWAP) window.KLSWAP.register('features', (D) => {
+    const root = document.querySelector('.fcar');
+    const items = (D.features && D.features.items) || [];
+    if (!root || !items.length) return;
+    root.querySelectorAll('.fcar__card').forEach((card, i) => {
+      const f = items[i];
+      if (!f) return;
+      const pic = card.querySelector('.fcar__pic');
+      if (pic) pic.innerHTML = (PICS[f.key] || PICS.callsheet)();
+      card.setAttribute('aria-label', (i + 1) + ' of ' + items.length + ', ' + f.title);
+    });
+  });
 
   function build() {
     const root = document.querySelector('.fcar');
@@ -367,9 +477,23 @@
     const smooth = window.KL && KL.reduced ? 'auto' : 'smooth';
 
     /* Where a snapped card's leading edge sits, in client coordinates. */
+    /* The edge a card enters from, which in Arabic is the right one. Reading
+       paddingInlineStart off the left edge is correct in English and is the
+       opposite corner of the rail in Arabic, which had the counter naming a
+       card three along from the one actually in view. */
+    const isRtl = () => getComputedStyle(rail).direction === 'rtl';
+
     function originX() {
-      const pad = parseFloat(getComputedStyle(rail).paddingInlineStart) || 0;
-      return rail.getBoundingClientRect().left + pad;
+      const cs = getComputedStyle(rail);
+      const pad = parseFloat(cs.paddingInlineStart) || 0;
+      const r = rail.getBoundingClientRect();
+      return cs.direction === 'rtl' ? r.right - pad : r.left + pad;
+    }
+
+    /* A card's own leading edge, by the same rule. */
+    function cardStart(c) {
+      const r = c.getBoundingClientRect();
+      return isRtl() ? r.right : r.left;
     }
 
     function activeIndex() {
@@ -377,7 +501,7 @@
       let best = 0;
       let d = Infinity;
       cards.forEach((c, i) => {
-        const dist = Math.abs(c.getBoundingClientRect().left - x);
+        const dist = Math.abs(cardStart(c) - x);
         if (dist < d) { d = dist; best = i; }
       });
       return best;
@@ -385,7 +509,8 @@
 
     function go(i) {
       const n = Math.max(0, Math.min(cards.length - 1, i));
-      const left = rail.scrollLeft + (cards[n].getBoundingClientRect().left - originX());
+      /* A delta, so it is right in both directions without a second branch. */
+      const left = rail.scrollLeft + (cardStart(cards[n]) - originX());
       rail.scrollTo({ left, behavior: smooth });
     }
 
@@ -397,9 +522,12 @@
         nEl.textContent = String(i + 1).padStart(2, '0');
         nameEl.textContent = items[i].title;
       }
+      /* Right to left, scrollLeft counts down from zero into the negative as
+         the rail advances, so how far along it is is the distance from zero. */
       const max = rail.scrollWidth - rail.clientWidth;
-      arrows[0].disabled = rail.scrollLeft <= 1;
-      arrows[1].disabled = rail.scrollLeft >= max - 1;
+      const at = Math.abs(rail.scrollLeft);
+      arrows[0].disabled = at <= 1;
+      arrows[1].disabled = at >= max - 1;
     }
 
     rail.addEventListener('scroll', sync, { passive: true });

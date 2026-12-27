@@ -819,9 +819,9 @@
         "name": "The pile, with the paper falling"
       },
       "journey": {
-        "root": "jlens",
-        "file": "journey-lens",
-        "name": "One continuous zoom"
+        "root": "jfly",
+        "file": "journey-fly",
+        "name": "3D flythrough"
       },
       "features": {
         "root": "fcar",

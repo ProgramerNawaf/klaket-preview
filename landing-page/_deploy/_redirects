@@ -1,0 +1,8 @@
+# Cloudflare Pages reads this file. Short entry points for the two languages,
+# so klaket.ai/ar and klaket.ai/en can be written on a slide or said out loud.
+# The page itself reads ?lang, which is what the switch in the nav now writes,
+# so these are the same page and not a second copy of it.
+/ar     /?lang=ar     302
+/en     /?lang=en     302
+/ar/    /?lang=ar     302
+/en/    /?lang=en     302

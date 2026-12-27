@@ -60,13 +60,12 @@
   gap: clamp(1.75rem, 4vw, 3.5rem);
   align-items: start;
 }
-.foot__brand { display: flex; align-items: center; gap: 0.6rem; font-family: var(--display); font-weight: 900; letter-spacing: 0.02em; }
-.foot__brand img { width: 26px; height: 26px; }
+.foot__brand { display: inline-flex; align-items: center; }
 .foot__tag { color: var(--faint); font-size: var(--t-sm); margin-top: 0.75rem; max-width: 30ch; }
 .foot__col h3 { font-family: var(--mono); font-weight: 500; font-size: var(--t-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); margin-bottom: 0.9rem; }
 .foot__col li + li { margin-top: 0.5rem; }
 .foot__col a { color: var(--muted); font-size: var(--t-sm); transition: color var(--d-fast) var(--e-out); }
-.foot__col a:hover { color: var(--text); }
+@media (hover: hover) { .foot__col a:hover { color: var(--text); } }
 .foot__legal {
   margin-top: clamp(2.5rem, 6vh, 4rem);
   padding-top: 1.25rem;
@@ -83,4 +82,12 @@
   .foot__camera { width: 104px; opacity: 0.85; }
   .foot__grid { grid-template-columns: 1fr 1fr; }
   .foot__brand-cell { grid-column: 1 / -1; }
+}
+
+/* Thumbs, not cursors. The column links are 19px of text; on a phone the part
+   that answers a tap is grown around them without moving the type. */
+@media (max-width: 760px) {
+  .foot__col a { position: relative; display: inline-block; }
+  .foot__col a::after { content: ''; position: absolute; inset: -12px -10px; }
+  .foot__col li + li { margin-top: 0.35rem; }
 }

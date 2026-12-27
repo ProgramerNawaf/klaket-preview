@@ -23,6 +23,12 @@
   const byCreated = (a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''));
   const frameOrder = (a, b) => ((a.sort || 0) - (b.sort || 0)) || byCreated(a, b);
   /* the ratios of the brief's deliverables when the brief lists any, else the common board ratios */
+  /* frames in rows of `cols`, so each printed row is one unbreakable block */
+  const rowsOf = (frames, cols) => {
+    const out = [];
+    for (let i = 0; i < frames.length; i += cols) out.push(frames.slice(i, i + cols));
+    return out;
+  };
   const aspectsOf = (d) => { const want = (d && d.ratios) || []; const list = ASPECTS.filter((a) => want.includes(a[0])); return list.length ? list : ASPECTS.slice(0, 4); };
   const aspectOf = (ctx, d) => { const list = aspectsOf(d); return list.find((a) => a[0] === ctx.state.sbdAspect) || list[0]; };
   const colsOf = (ctx) => ([1, 2, 3, 4].includes(ctx.state.sbdCols) ? ctx.state.sbdCols : 3);
@@ -306,7 +312,7 @@
     const html = groups.map((g) => `
       <section class="kx-g">
         ${opts.group ? `<h2 class="kx-sc">${g.scene ? `<span class="kx-scn">Sc. ${esc(g.scene.num)}</span><span dir="auto">${esc(g.scene.heading || g.scene.location || 'Untitled scene')}</span>` : '<span>Not linked to a scene</span>'}<em>${plural(g.frames.length, 'frame')}</em></h2>` : ''}
-        <div class="kx-grid">${g.frames.map(frameHtml).join('')}</div>
+        <div class="kx-grid">${rowsOf(g.frames, cols).map((row) => `<div class="kx-row">${row.map(frameHtml).join('')}</div>`).join('')}</div>
       </section>`).join('');
     /* AI pictures inside drawings are signed lazily on the page; the print window needs them signed up front */
     const tmp = document.createElement('div');
@@ -336,11 +342,44 @@
         .kx-sc { display: flex; align-items: baseline; gap: 3mm; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: .4mm solid var(--teal); font: 700 11pt/1.3 "Cairo", sans-serif; break-after: avoid; }
         .kx-sc em { margin-inline-start: auto; font: 400 8.5pt "IBM Plex Sans", sans-serif; font-style: normal; color: var(--ink-2); }
         .kx-scn { font: 600 9pt "IBM Plex Mono", monospace; color: #fff; background: var(--teal); border-radius: 1.2mm; padding: .6mm 2mm; }
-        .kx-grid { display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); gap: 5mm 4mm; }
+        /* One grid per ROW, not one grid for the whole board.
+           -------------------------------------------------------------------
+           The layout is unchanged — same columns, same 4mm/5mm gaps. What
+           changes is what the printer is asked not to break: a plain block,
+           instead of an item inside a grid that spans many pages.
+
+           Chrome's print path ignores break-inside: avoid on a grid item. The
+           exported board showed it at nine of its ten page breaks: the three
+           pictures of a row at the foot of one page, their shot titles, tags
+           and descriptions at the head of the next. The same print session
+           proves the distinction — the shot list, whose rows are <tr> with
+           break-inside: avoid, kept every row whole across all eight pages.
+           Block-level avoid holds; grid-item avoid does not. (Headless Chrome
+           honours both, so this never reproduces in page.pdf() — it has to be
+           read off a real export.)
+
+           Rows are laid out ahead of time rather than left to auto-placement,
+           which is why rowsOf() exists. A short last row still sizes its
+           frames by the column count, so a scene ending on one frame does not
+           stretch it across the page. */
+        .kx-grid { }
+        .kx-row { display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); gap: 4mm; break-inside: avoid; }
+        .kx-row + .kx-row { margin-top: 5mm; }
         .kx-f { margin: 0; break-inside: avoid; }
         .kx-img { position: relative; aspect-ratio: var(--ar); border-radius: 2.4mm; overflow: hidden; background: var(--band); border: .3mm solid var(--rule); }
         .kx-img-in, .kx-img-in > .sbd-sketch { position: absolute; inset: 0; display: block; }
-        .kx-img img, .kx-img .sbd-art, .kx-img svg.sk { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+        /* A 3% overscan, so the edge of the picture is the FRAME's edge.
+           The drawings are generated as artwork on paper and several carry a
+           pale paper margin baked into the raster — measured across one
+           export: 5 to 19 px of near-white down one side of four frames in
+           eleven, nothing on the others. At print size that is a 1mm sliver
+           on one side of some frames and not others, which is what made the
+           board look as though the pictures were not sitting squarely in
+           their boxes. scale(1.03) takes 1.46% off each side, which clears the
+           widest margin measured (1.24%) and costs nothing a storyboard frame
+           needs. .kx-img already clips, and the default transform-origin
+           centres the crop. */
+        .kx-img img, .kx-img .sbd-art, .kx-img svg.sk { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.03); }
         .kx-n { position: absolute; top: 2mm; inset-inline-start: 2mm; font: 600 8pt/1 "IBM Plex Mono", monospace; background: var(--paper); color: var(--ink); border-radius: 1mm; padding: 1mm 1.6mm; }
         .kx-code { position: absolute; bottom: 2mm; inset-inline-end: 2mm; font: 600 8pt/1 "IBM Plex Mono", monospace; background: rgba(10, 63, 60, .85); color: var(--paper); border-radius: 1mm; padding: 1mm 1.6mm; }
         .kx-f[style] .kx-img { box-shadow: inset 0 -1.2mm 0 var(--lc); }
@@ -354,7 +393,7 @@
         .L-notes figcaption { padding-top: 0; }
         .L-notes .kx-t { font-size: 12pt; }
         .L-notes .kx-f p { font-size: 10pt; }
-        .L-one .kx-f { break-after: page; }
+        .L-one .kx-f, .L-one .kx-row { break-after: page; }
         .L-one .kx-img { ${tall ? 'height: 140mm; width: auto; margin: 0 auto;' : 'max-height: 135mm; width: min(100%, calc(135mm * ' + a[2] + '));'} }
         .L-one .kx-t { font-size: 14pt; } .L-one .kx-f p { font-size: 11pt; }
         .kx-foot { position: fixed; bottom: -9mm; left: 0; right: 0; display: flex; align-items: center; gap: 4mm; font-size: 8pt; color: var(--ink-2); }
@@ -368,7 +407,7 @@
           <div class="kx-meta"><b>${plural(frames.length, 'frame')}</b>${scenes ? ` · ${plural(scenes, 'scene')}` : ''}<br>${esc(a[0])} · ${esc(when)}</div>
         </header>
         ${body}
-        <footer class="kx-foot"><img src="${esc(base)}brand/klaket-wordmark-ink.svg" alt="Klaket"><span dir="auto">${esc(p.title)} · Storyboard</span><span>Exported ${esc(when)}</span></footer>
+        <footer class="kx-foot"><img src="${esc(base)}brand/klaket-wordmark-ink.svg" alt="Klaket"><span dir="auto">${esc(p.title)} · Storyboard</span><span>${esc(MPH.api.publicHost())} · Exported ${esc(when)}</span></footer>
       </body></html>`);
     w.document.close();
     const ready = w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve();
@@ -418,7 +457,7 @@
       if (ctx.isClient && !ctx.production.share_storyboard) return { hidden: true, frames: [], scenes: [], shots: [], urls: {} };
       const [f, sc, sh, brief] = await Promise.all([
         ctx.sb.from('storyboard_frames').select('*').eq('production_id', pid),
-        ctx.sb.from('active_scenes').select('id, num, heading, location, sort').eq('production_id', pid),
+        ctx.sb.from('active_scenes').select('id, num, heading, int_ext, day_night, location, sort').eq('production_id', pid),
         // shots are team-only: never queried in the client view
         ctx.isClient ? Promise.resolve({ data: [], error: null }) : ctx.sb.from('shots').select('id, scene_id, code, size, movement, description, sort, created_at, illustration').eq('production_id', pid),
         MPH.briefs.active(ctx, pid),

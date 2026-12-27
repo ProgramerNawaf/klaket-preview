@@ -17,7 +17,11 @@ html[data-style="n26"] .panel-body { padding: 22px; }
 html[data-style="n26"] .card { padding: 22px; }
 html[data-style="n26"] .card.link:hover, html[data-style="n26"] a.card:hover { box-shadow: none; background: var(--raised); }
 html[data-style="n26"] .input, html[data-style="n26"] .select, html[data-style="n26"] .textarea { border-radius: 4px; }
-html[data-style="n26"] .rail a.active { background: var(--primary); color: var(--on-primary); }
+/* Same as slate: the fill belongs to the indicator that travels, not to the
+   tab it is travelling to. The text colour stays on the tab, because that is
+   about the label and not the shape behind it. */
+html[data-style="n26"] .rail a.active { background: transparent; color: var(--on-primary); }
+html[data-style="n26"] .rail-ind { background: var(--primary); }
 html[data-style="n26"] .rail a.active svg { color: var(--on-primary); }
 
 /* ------------------------------------------------------------ 2. Workable: warm newsroom. One action colour

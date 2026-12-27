@@ -208,8 +208,10 @@ and a `crew` member, a signed-in stranger and `anon` all see nothing.
 
 - **Apply the migration.** Until then the form reaches PostgREST and fails on the missing table,
   which is exactly what the error state is for.
-- **PLACEHOLDER-CONTACT**: `hello@klaket.com` is invented. It appears twice in `demo/index.html`
-  (the aside and the `noscript` block) and once in `demo.js`. Replace all three before launch.
+- **The PostHog key is a placeholder.** `docs/js/config.js` carries
+  `posthogKey: 'PLACEHOLDER_POSTHOG_PROJECT_KEY'`; `core/analytics.js` reads it and does nothing
+  at all while it says PLACEHOLDER, so no script loads and no consent bar appears. Paste the real
+  EU project key there and both pages start asking for consent and reporting.
 - **Rate limiting** is not built. The honeypot and the timing check stop casual bots; a
   determined one can still post with the anon key, so put a limit in front of it before launch.
 - `demo/vendor/supabase.js` is supabase-js 2.117.2, the version `docs/index.html` loads, vendored

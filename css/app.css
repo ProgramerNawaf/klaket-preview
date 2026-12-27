@@ -15,6 +15,15 @@
   --paper: #F6EBD9;
   --signal: #F2483A;
 
+  /* The stripboard convention, promoted out of the stripboard. A scene's time of day is the one piece of film
+     language the product already speaks, and it was readable on exactly one screen. These are not new brand
+     colours: they are the industry's strip colours, the same ones a paper board uses. */
+  --k-int-day: #EDE5D0;
+  --k-ext-day: #F2C94C;
+  --k-int-night: #7FA8E6;
+  --k-ext-night: #7CC47A;
+  --k-dawn: #F59E6B;
+
   /* surfaces */
   --bg: #FBF5EC;               /* canvas: a lighter paper */
   --bg-2: #FFFFFF;             /* rail, top bar, production header, inputs */
@@ -61,7 +70,11 @@
   --ok-soft: rgba(15, 92, 87, .10);
   --ok-line: rgba(15, 92, 87, .30);
   --warn: var(--ink);          /* warning: an ink outline with a mono "!" (approved direction) */
-  --warn-soft: transparent;
+  /* Issue 51: the risk pills read as three different components because warn alone was an
+     outline on nothing while ok and danger were filled. Ink at 6% gives it a fill like its
+     siblings without inventing a fifth brand colour — the outline stays, so warn is still
+     the quietest of the three, which is the distinction that was worth keeping. */
+  --warn-soft: var(--fill-2);
   --warn-line: rgba(18, 18, 18, .45);
   --danger: #B8352A;           /* signal red darkened (shade): 5.2 on white, 4.9 on the canvas */
   --danger-soft: rgba(242, 72, 58, .10);
@@ -98,14 +111,27 @@
   --shadow: 0 12px 32px -8px rgba(18, 18, 18, .28);
   --shadow-sm: 0 2px 8px -6px rgba(18, 18, 18, .22);
   --sh: 18 18 18;              /* shadow ink as "r g b", for rgb(var(--sh) / alpha) */
-  --focus: 0 0 0 3px rgba(15, 92, 87, .32);
+  --focus: 0 0 0 4px rgba(15, 92, 87, .32);   /* 4px, as the UI direction specifies */
 
   --font-ui: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Cairo", "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --font-ar: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
 
-  --rail-w: 76px;
+  /* 76px could not hold its own labels. "Marketplace" is 61px at 11px and the
+     content box was 51px, so the two longest English words escaped the pill
+     that highlights them on hover and when active — by 10px and 8px, on every
+     page. Arabic was never affected; its words are shorter.
+     88px with the link's horizontal padding reduced leaves about 3px each side
+     of the longest word, which is tight but inside the line that draws it. */
+  --rail-w: 88px;
+
+  /* stacking order, low to high: the Saud panel sits under every dialog, so a modal or drawer is always the
+     thing you're clicking on; toasts sit above dialogs, so a save confirmation is never swallowed by the
+     overlay it's confirming. Named here so nobody has to rediscover the order from three unrelated rules. */
+  --z-assistant: 50;
+  --z-overlay: 60;
+  --z-toast: 70;
 }
 
 /* Dark mode: ink canvas, paper text, teal-deep brand panels. Teal stays the button colour; teal TEXT turns to a lighter
@@ -147,7 +173,7 @@
   --shadow: 0 12px 32px -8px rgba(0, 0, 0, .6);
   --shadow-sm: 0 2px 8px -6px rgba(0, 0, 0, .5);
   --sh: 0 0 0;
-  --focus: 0 0 0 3px rgba(95, 168, 161, .45);
+  --focus: 0 0 0 4px rgba(95, 168, 161, .45);
   /* data colours on ink: the same roles, as teal tints, paper tints and a signal tint */
   --d-teal-deep: #B5DDD8; --d-teal: #5FA8A1; --d-teal-mid: #8CCBC3;
   --d-ink: #F6EBD9; --d-ink-70: #CFC6B8; --d-ink-55: #A69F93; --d-signal: #F78B80;
@@ -300,7 +326,6 @@ p { margin: 0; }
 .bubble-teal { background: var(--teal); color: var(--paper); }
 .bubble-signal { background: var(--ink); color: var(--signal); }
 :root[data-theme="dark"] .bubble-ink { background: var(--paper); color: var(--ink); }
-.empty .bubble { margin-block: 4px 6px; }
 
 /* ------------------------------------------------------------ app shell */
 .shell { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); height: 100%; }
@@ -315,14 +340,71 @@ p { margin: 0; }
 .topbar-logo { display: none; flex: none; margin-inline-start: -6px; }
 .rail a {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 9px 4px; border-radius: 10px; color: var(--muted);
+  /* No horizontal padding of its own: the pill is already the rail's full
+     content width and the label is centred in it, so 4px each side only took
+     room from the longest word without moving anything. */
+  padding: 9px 2px; border-radius: 10px; color: var(--muted);
   font-size: 11px; font-weight: 500; text-align: center;
 }
 .rail a svg.lucide { width: 20px; height: 20px; }
 .rail a:hover { color: var(--text); background: var(--fill-2); }
-.rail a.active { color: var(--text); background: var(--raised); }
+/* ---- the moving indicator ------------------------------------------------
+   One element behind the tabs rather than a background on each. The active
+   tab's own background used to appear and disappear, which reads as a jump
+   between two places; a single thing that travels reads as one place moving.
+
+   Only possible now the shell persists: when render() rebuilt the rail on
+   every route, there was no element left to animate — it was a new one each
+   time, already in its final position.
+
+   Position and size are written by JS as custom properties, because the rail
+   is a column on desktop and a row on a phone, and the indicator has to
+   travel along whichever axis that is. */
+.rail { position: relative; }
+.rail-ind {
+  position: absolute;
+  z-index: 0;
+  /* Pinned at the origin and MOVED with transform, not positioned with top.
+     The first cut set top/inset-inline-start and transitioned transform —
+     which is nothing, so every move was instant and the indicator jumped
+     exactly as the per-tab background it replaced used to. Transform also
+     keeps the move off the layout path, so travelling it costs no reflow. */
+  inset-inline-start: 0;
+  top: 0;
+  transform: translate(var(--ind-x, 0), var(--ind-y, 0));
+  width: var(--ind-w, 0);
+  height: var(--ind-h, 0);
+  border-radius: 10px;
+  background: var(--raised);
+  opacity: 0;
+  transition: transform .42s cubic-bezier(.3, 1.3, .5, 1),
+              width .42s cubic-bezier(.3, 1.3, .5, 1),
+              height .42s cubic-bezier(.3, 1.3, .5, 1),
+              opacity .2s linear;
+  pointer-events: none;
+}
+.rail-ind[data-on="1"] { opacity: 1; }
+[dir="rtl"] .rail-ind { transform: translate(calc(var(--ind-x, 0) * -1), var(--ind-y, 0)); }
+/* The first placement must not fly in from the corner. */
+.rail-ind[data-first="1"] { transition: none; }
+.rail a { position: relative; z-index: 1; }
+
+/* The travelling element carries the fill now, so the tab must not paint its
+   own — two backgrounds would mean the destination lights up before the
+   indicator arrives. */
+.rail a.active { color: var(--text); background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-ind { transition: none; }
+}
+
 .rail a.active svg { color: var(--accent); }
-.rail a.market-link svg { color: var(--market); }
+/* The marketplace is a different place, so its icon keeps its own colour —
+   but at full strength on every page it read as permanently selected, which
+   is the one thing a nav icon must never do. Dimmed until it is the page you
+   are actually on. */
+.rail a.market-link svg { color: color-mix(in srgb, var(--market) 58%, transparent); }
+.rail a.market-link.active svg { color: var(--market); }
 .rail a.market-link.active { background: var(--espresso); }
 .rail .rail-foot { margin-block-start: auto; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 
@@ -430,7 +512,8 @@ p { margin: 0; }
 .pill.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
 /* warning: an ink outline with a mono "!" (no extra hue) */
 .pill.warn { background: transparent; color: var(--warn); border: 1px solid var(--warn-line); }
-.pill.warn::before { content: "!"; font: 500 11px/1 var(--font-mono); margin-inline-end: 1px; }
+/* The "!" that only this pill carried is gone with it (issue 51). A glyph two of the three
+   lack is most of why the row looked arbitrary, and the colour already says "caution". */
 .pill.danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 .pill.info { background: var(--info-soft); color: var(--info); border-color: transparent; }
 .pill.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
@@ -497,6 +580,25 @@ p { margin: 0; }
 .seg button:hover { color: var(--text); }
 .seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 
+/* The language switch (MPH.ui.langToggle). A .seg tuned for two one-word options, one of them Arabic:
+   IBM Plex Sans Arabic sits lower and reads about a size smaller than Plex Sans at the same px, so the
+   Arabic button gets its own size and line-height or "عربي" looks like the disabled one next to "EN".
+   The group is dir="ltr" in both languages, so these rules never need mirroring. */
+.lang-seg { display: inline-flex; background: var(--raised); border-radius: var(--radius-pill); padding: 3px; gap: 2px; flex: none; }
+.lang-seg-btn {
+  min-width: 34px; height: 26px; padding: 0 9px; border-radius: var(--radius-pill);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.lang-seg-btn[lang="ar"] { font-family: 'IBM Plex Sans Arabic', var(--font); font-size: 13px; letter-spacing: 0; }
+.lang-seg-btn:hover { color: var(--text); }
+.lang-seg-btn.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+/* On the signed-out shells the switch sits on art, not on a panel, so it carries its own edge.
+   Physical sides keyed off <html dir>, not inset-inline-*: the group itself is dir="ltr" (so EN stays first),
+   and a logical inset would resolve against THAT and pin it to the same corner in both languages. */
+.auth-lang { position: absolute; top: 18px; right: 18px; z-index: 3; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+html[dir="rtl"] .auth-lang { right: auto; left: 18px; }
+
 /* ------------------------------------------------------------ forms */
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field label, .label { font-size: 12px; font-weight: 500; color: var(--text-2); }
@@ -552,7 +654,7 @@ p { margin: 0; }
 a.list-row:hover, .list-row.link:hover { background: var(--bg); cursor: pointer; }
 
 /* ------------------------------------------------------------ overlay: modal & drawer */
-#overlay { position: fixed; inset: 0; z-index: 50; background: rgba(18, 18, 18, .45); display: flex; }
+#overlay { position: fixed; inset: 0; z-index: var(--z-overlay); background: rgba(18, 18, 18, .45); display: flex; }
 #overlay.modal-mode { align-items: center; justify-content: center; padding: 24px; }
 #overlay.drawer-mode { justify-content: flex-end; }
 .modal { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); width: min(560px, 100%); max-height: calc(100% - 48px); overflow: auto; }
@@ -563,12 +665,30 @@ a.list-row:hover, .list-row.link:hover { background: var(--bg); cursor: pointer;
 .overlay-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .overlay-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 20px; border-block-start: 1px solid var(--line); }
 
-/* ------------------------------------------------------------ toasts */
-#toasts { position: fixed; inset-block-end: calc(20px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 20px; z-index: 60; display: flex; flex-direction: column; gap: 8px; }
+/* ------------------------------------------------------------ toasts
+   Top-left of the content area (past the rail, under the topbar), not bottom-right: several screens put
+   their own content against the bottom and the right edge of a narrow viewport (the breakdown's AI legend
+   among them — issue 73, where that content's own bounding box runs edge-to-edge, so no corner at the
+   bottom dodges it; only the top is reliably clear of page content on every screen). Stays above dialogs
+   (--z-toast > --z-overlay, issue 3) — that stacking order is untouched, only the corner moved. */
+/* Bottom-end, not under the topbar. The stack used to sit at top: 64px just
+   inside the rail, which is exactly where a page's <h1> is — so every toast
+   covered the heading of the page it was reporting on. Tolerable for something
+   that fades after three seconds; not tolerable now that a toast can carry the
+   only Undo for an archive, because then the control you need is sitting on
+   top of the title.
+   Under 760px the rail becomes a bottom bar, so the stack lifts above it. */
+#toasts { position: fixed; inset-block-end: calc(20px + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: 20px; inset-inline-start: auto; z-index: var(--z-toast);
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+@media (max-width: 760px) {
+  #toasts { inset-block-end: calc(76px + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: 12px; inset-inline-start: 12px; align-items: stretch; }
+}
 .toast { display: flex; align-items: center; gap: 10px; background: var(--dark); border: 1px solid var(--dark); color: var(--paper); padding: 11px 15px; border-radius: 12px; box-shadow: var(--shadow); font-size: 13px; animation: toast-in .2s ease; max-width: 380px; }
 .toast svg { color: #7CC2BA; } /* teal tint on the ink toast */
 .toast.error svg { color: var(--signal); }  /* signal on the ink toast: 5.1 */
-@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast-in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ------------------------------------------------------------ misc */
 .cover { border-radius: var(--radius); background: var(--raised); position: relative; overflow: hidden; }
@@ -592,7 +712,21 @@ a.list-row:hover, .list-row.link:hover { background: var(--bg); cursor: pointer;
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .rail { grid-row: 2; flex-direction: row; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); border-inline-end: 0; border-block-start: 1px solid var(--line); overflow-x: auto; }
-  .rail .rail-logo, .rail .rail-foot { display: none; }
+  .rail .rail-logo { display: none; }
+
+  /* The foot is NOT hidden here any more, and the reason it was is worth
+     writing down: on a phone the rail turns into a bottom bar, the foot was
+     the only thing in it that wrapped, and hiding it made the bar fit.
+
+     What it also did was remove the only route to Account — and Sign out
+     lives on the Account page. So on a phone there was no way to sign out at
+     all. A layout that fits is not worth a user who cannot leave.
+
+     `display: contents` drops the wrapper and lets its link become a direct
+     child of the bar, so it sizes like every other tab instead of as a
+     nested column. Five tabs at the 56px minimum is 280px, which fits the
+     370px a 390px phone leaves after padding. */
+  .rail .rail-foot { display: contents; }
   .topbar-logo { display: inline-flex; }
   .rail a { flex: 1; min-width: 56px; }
   .topbar { padding-inline: 16px; }
@@ -612,27 +746,656 @@ a.list-row:hover, .list-row.link:hover { background: var(--bg); cursor: pointer;
   font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: .02em;
 }
 
-/* ------------------------------------------------------------ the Klaket assistant (js/assistant.js) */
-.assistant-panel { position: fixed; inset: 0 0 0 auto; z-index: 60; width: min(440px, 100vw); display: flex; flex-direction: column;
+/* ------------------------------------------------------------ the Klaket assistant (js/assistant.js)
+   --assistant-w is the panel's own width: 380px by default (issue 8's "~380px default"), dragged by
+   .assistant-resize to anywhere between WIDTH_MIN/WIDTH_MAX (assistant.js) and remembered per browser.
+   The panel is pinned with inset-inline (not inset's physical shorthand) so it docks to the inline END —
+   the same edge body.assistant-open reserves padding on. inset's physical form (0 0 0 auto) pinned the
+   panel to the physical right regardless of direction, which in Arabic put the reserved padding (a logical
+   property, so it resolves to padding-left in RTL) on the opposite side from the panel itself: a user got
+   440px of empty space on the left while the panel, still docked right, covered live content instead of
+   displacing it (issue 92). */
+.assistant-panel { position: fixed; inset-block: 0; inset-inline: auto 0; z-index: var(--z-assistant); width: min(var(--assistant-w, 380px), 100vw); display: flex; flex-direction: column;
   background: var(--surface); border-inline-start: 1px solid var(--line); box-shadow: var(--shadow); }
 .assistant-panel[hidden] { display: none; }
-.assistant-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.assistant-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+/* the resize handle: an 8px hit target straddling the panel's inline-start edge (the one facing the page,
+   whichever physical side that is), cursor-only until dragged or hovered. assistant.js clamps the drag and
+   writes --assistant-w on the root, which this rule, the width above and the padding/overlay below all read. */
+.assistant-resize { position: absolute; inset-block: 0; inset-inline-start: -4px; width: 8px; cursor: ew-resize; touch-action: none; z-index: 1; }
+.assistant-resize:hover, body.assistant-resizing .assistant-resize { background: color-mix(in srgb, var(--primary) 45%, transparent); }
+body.assistant-resizing { cursor: ew-resize; user-select: none; }
+body.assistant-resizing .assistant-frame { pointer-events: none; }
+/* One header for the panel (issue 9): the assistant app's own bar and thread rail are hidden while it is
+   framed, so Saud's name, History, New chat, open-in-a-tab and Close all live on this row. Five controls in
+   320px at the narrowest allowed width, so the title is the only thing allowed to shrink and the icon
+   buttons keep their hit target. */
+/* ---- Saud's button in the top bar -----------------------------------------
+   The only part of him visible while the panel is shut, so it is the only place
+   that can say a run is still going or that an answer is waiting. */
+.tb-saud { display: inline-flex; align-items: center; gap: 7px; position: relative; }
+/* Capped, not sized to its text. The label swaps between "Ask Saud" and
+   "Saud is working" and "Answer ready", and a button that resizes under the
+   cursor moves the language toggle next to it out from under the pointer. */
+.tb-saud-label {
+  display: inline-block;
+  /* Fixed, not capped. A cap still lets the button grow from "Ask Saud" to
+     "Saud is working", and everything after it in the bar — the language
+     toggle — slides out from under the pointer. A fixed box costs a little
+     trailing space at rest and buys a button that never moves. */
+  inline-size: 13ch;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+/* Open: teal fill, from the raw brand tokens rather than --primary. --primary
+   is re-scoped to paper inside teal and ink bands (see the band block above), so
+   on a light top bar this painted cream text on a cream fill — invisible. --teal
+   and --paper are defined once at :root and never re-scoped, which is exactly
+   what a fill that must be teal everywhere needs.
+
+   The topbar prefix is specificity, not decoration: .btn sets its own
+   background, and this has to beat it in every theme without relying on which
+   rule happens to come last. */
+.topbar .tb-saud[data-open="1"],
+.tb-saud[data-open="1"] {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--paper);
+}
+/* An answer finished while the panel was shut. A dot, because that is the one
+   mark that reads as "new" without a word, and the word is there too whenever
+   there is room for it. */
+.tb-saud[data-dot="1"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -2px; inset-inline-end: -2px;
+  inline-size: 8px; block-size: 8px; border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 2px var(--bg, var(--surface));
+}
+/* On a phone the label goes and the face stands alone. The full sentence stays
+   in aria-label, which is set in JS for exactly this case. */
+@media (max-width: 560px) {
+  .tb-saud-label { display: none; }
+  .tb-saud { gap: 0; }
+}
+
+/* ---- The Slate header -----------------------------------------------------
+   Four rows: a clapper strip, the identity and its controls, two slate fields
+   naming what Saud is looking at, and the tabs. It is about 70px taller than
+   the header it replaces, which is the trade for a production name that is not
+   cut off mid-word and a status line that does not fight it for the same line.
+
+   Short screens give it back: under 640px the strip goes first (it is pure
+   decoration), then the fields (the name is still in the chat). */
+.assistant-head {
+  display: flex;
+  flex-direction: column;
+  border-block-end: 1px solid var(--line);
+}
+.assistant-head-row {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding-block: 10px 8px;
+  padding-inline: 12px 8px;
+}
+
+/* The clapper strip. Cream and teal on a slant, off a real clapperboard. It
+   tilts on the same 1.15s beat as Saud's own clap, and only while he works —
+   a strip that moves all the time is a progress bar that never means anything. */
+.assistant-clap {
+  block-size: 16px; flex: none;
+  background: repeating-linear-gradient(115deg, var(--paper) 0 17px, var(--teal) 17px 34px);
+  transform-origin: 0 100%;
+}
+.assistant-clap[data-working="1"] { animation: assistant-clap 1.15s infinite; }
+@keyframes assistant-clap {
+  0%, 60%, 100% { transform: none; }
+  45% { transform: rotate(-3deg); }
+}
+
+.assistant-mark { flex: 0 0 auto; display: inline-flex; align-items: center; }
+.assistant-id { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; }
+/* Cairo 800, the display face, at the size the brief sets. Klaket's own
+   headings use it; the name of the thing you are talking to is a heading. */
+.assistant-name { font: 800 16px/1.2 var(--font-display, var(--font-ar)); }
+/* Always drawn, even at rest, so the header does not grow a line the moment a
+   run starts and push the conversation down. */
+.assistant-status {
+  display: block; min-block-size: 16px;
+  font-size: 12px; color: var(--faint);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+
+/* 32px each, grouped at the end. */
+.assistant-ib {
+  inline-size: 32px; block-size: 32px; flex: 0 0 auto;
+  border: 0; border-radius: 8px; background: none;
+  display: grid; place-items: center; color: var(--faint); cursor: pointer;
+}
+.assistant-ib:hover { background: var(--surface-2, var(--line)); color: var(--text); }
+.assistant-ib:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Production and Page. Two fields, each with its own ellipsis and its own title
+   on hover — the single chip these replace cut both the code and the tab name
+   off the end of one line. */
+.assistant-slots {
+  display: grid; grid-template-columns: 1.25fr 1fr;
+  border-block-start: 1px solid var(--line);
+}
+.assistant-slots[hidden] { display: none; }
+.assistant-slots > div { padding-block: 6px; padding-inline: 12px; min-width: 0; }
+.assistant-slots > div + div { border-inline-start: 1px solid var(--line); }
+.assistant-slots small { display: block; font-size: 11px; color: var(--faint); }
+.assistant-slots span {
+  display: block; font-size: 13.5px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Sentence case in the UI face. Mono is Klaket's face for data and codes, and
+   in Arabic the mono stack carries no glyphs at all — a tab is a word you read,
+   not a value. */
+.assistant-tabs {
+  display: flex; gap: 20px; min-width: 0;
+  padding-inline: 12px;
+  border-block-start: 1px solid var(--line);
+  margin-block-end: -1px;
+}
+.assistant-tabs button {
+  border: 0; background: none; cursor: pointer;
+  padding-block: 6px 9px; padding-inline: 0;
+  font: 500 13px/1.3 inherit; color: var(--faint);
+  border-block-end: 2px solid transparent;
+  white-space: nowrap;
+}
+.assistant-tabs button:hover { color: var(--text-2); }
+.assistant-tabs button[aria-selected="true"] { color: var(--text); border-block-end-color: var(--accent); }
+.assistant-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* The count, from the panel. Teal so it reads as a quantity rather than as part
+   of the word, and absent entirely at zero. */
+.assistant-tab-n { font-style: normal; font-size: 11px; color: var(--accent); margin-inline-start: 4px; }
+.assistant-tab-n[hidden] { display: none; }
+
+/* "Working", swept left to right while a run is in flight — Marsad's word in
+   Marsad's slot, ported from its components.css. The two sweep stops there were
+   --fg-dim and --fg-faint; here they are the muted and full text colours, so it
+   reads as the word brightening rather than as a second colour arriving.
+
+   The panel runs the same sweep inside the frame (agent/app/global.css,
+   .kl-shimmer) — two stylesheets because two origins, one appearance. */
+.assistant-working {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(90deg,
+    var(--faint) 0%, var(--faint) 30%,
+    var(--text) 45%, var(--text) 55%,
+    var(--faint) 70%, var(--faint) 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: as-shine 2.25s cubic-bezier(.25, .1, .25, 1) infinite;
+}
+@keyframes as-shine {
+  0%, 18% { background-position: 100% 0; }
+  82%, 100% { background-position: 0% 0; }
+}
+/* The sweep has a direction, and direction is one of the things that flips.
+   Arabic reads right to left, so a left-to-right sweep runs backwards over it —
+   the same class of bug as a physical padding, in motion instead of space. */
+html[lang="ar"] .assistant-working { background-image: linear-gradient(270deg,
+    var(--faint) 0%, var(--faint) 30%,
+    var(--text) 45%, var(--text) 55%,
+    var(--faint) 70%, var(--faint) 100%); }
+/* Not optional. A word that sweeps forever is exactly the motion that makes a
+   product unusable for some people; stopped, it still says "Working". */
+@media (prefers-reduced-motion: reduce) {
+  .assistant-working { animation: none; -webkit-text-fill-color: var(--text-2); }
+}
+
+@media (max-height: 640px) {
+  .assistant-clap { display: none; }
+}
+@media (max-height: 560px) {
+  .assistant-slots { display: none; }
+}
+
+/* The three-button bar that appears under a selection on the page. Absolute in
+   document coordinates, not fixed: it is anchored to a run of text, and text
+   scrolls — the scroll listener hides it rather than chasing it, which is the
+   cheaper and steadier of the two.
+
+   `left` and `top` are physical on purpose. This is placed from a measured
+   DOMRect in viewport coordinates, which is physical geometry in both
+   directions; the clamp in placeSelPop is what keeps it on screen in Arabic,
+   not a logical property. */
+.assistant-selpop {
+  position: absolute;
+  z-index: 60;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / .22);
+}
+.assistant-selpop[hidden] { display: none; }
+.assistant-selpop .btn { white-space: nowrap; }
+/* What Saud is reading — the production and tab the answers are about, which is the one thing the chat
+   inside the frame cannot say for itself. One line, truncated rather than wrapped: it is a label, and a
+   two-line label would push the conversation down every time a production had a long name. */
 .assistant-body { flex: 1; min-height: 0; display: flex; }
 .assistant-frame { flex: 1; width: 100%; border: 0; background: var(--bg); }
 .assistant-msg { padding: 16px; display: grid; gap: 10px; align-content: start; }
-@media (min-width: 1100px) { body.assistant-open { padding-inline-end: min(440px, 100vw); } }
-
-/* ------------------------------------------------------------ light / dark / system switch in the top bar */
-.tb-theme button { width: 30px; padding: 0; justify-content: center; }
-.tb-theme button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,.12)); }
-.tb-theme svg { width: 15px; height: 15px; }
-@media (max-width: 760px) {
-  .tb-theme { background: transparent; padding: 0; }
-  .tb-theme button:not(.on) { display: none; }
-  .tb-theme button.on { background: transparent; box-shadow: none; }
+/* Below this, the phone layout (.shell/.rail's own 760px breakpoint) already gives the page barely enough
+   width for itself; reserving even a resized-down panel's width on top of that would leave the brief/script
+   with nothing to lay out in, so under 760px the panel keeps overlaying the page rather than displacing it. */
+@media (min-width: 760px) {
+  body.assistant-open { padding-inline-end: min(var(--assistant-w, 380px), 100vw); }
+  /* #overlay is position:fixed;inset:0, so it ignores that reserved padding on its own; without this a dialog
+     still centres (or docks a drawer) under the panel's space. Shrink the overlay to the room the panel left. */
+  body.assistant-open #overlay { inset-inline-end: min(var(--assistant-w, 380px), 100vw); }
 }
+/* "Ask Saud" first-visit hint (app.js topbar(): assistantHintSeen) — a bubble under the button, shown once
+   per signed-in user, saying in words what the sparkle icon and the name alone did not. */
+.tb-assistant { position: relative; display: inline-flex; }
+.assistant-hint {
+  position: absolute; inset-block-start: calc(100% + 10px); inset-inline-end: 0; z-index: var(--z-assistant);
+  display: flex; align-items: center; gap: 8px; width: max-content; max-width: 220px;
+  background: var(--dark); color: var(--paper); border-radius: var(--radius); padding: 9px 8px 9px 12px;
+  font-size: 12.5px; line-height: 1.3; box-shadow: var(--shadow); animation: toast-in .2s ease;
+}
+.assistant-hint::before { content: ""; position: absolute; inset-block-end: 100%; inset-inline-end: 14px; border: 6px solid transparent; border-block-end-color: var(--dark); }
+.assistant-hint .hint-x { flex: none; display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: 50%; color: inherit; opacity: .75; }
+.assistant-hint .hint-x:hover { opacity: 1; background: rgba(255, 255, 255, .15); }
+.assistant-hint svg.lucide { width: 13px; height: 13px; }
 
 /* English copy inside the Arabic layout: keep the words in their own order, keep the block on the right.
    Without it a sentence's trailing full stop jumps to the front and numbers swap sides. */
 html[dir="rtl"] .ltr-copy, html[dir="rtl"] .bf-ltr { direction: ltr; text-align: right; }
+
+/* ---------------------------------------------------------------------------
+   The account menu.
+
+   Everything people went to /app/account for, without going there. Sign out
+   was 1,180px down that page on an 812px screen; switching workspace was a
+   <select> in the topbar; theme was somewhere else again.
+
+   One markup, two shapes: a popover beside the rail on a wide screen, a sheet
+   on a phone. A menu anchored to a bottom bar at 390px is a sheet whether it
+   calls itself one or not, so it may as well behave like one.
+   --------------------------------------------------------------------------- */
+.rail-me {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 9px 4px; border-radius: 10px; border: 0; background: transparent;
+  color: var(--muted); font: inherit; font-size: 11px; font-weight: 500;
+  text-align: center; cursor: pointer; position: relative; z-index: 1;
+}
+.rail-me:hover { color: var(--text); background: var(--fill-2); }
+.rail-me.active { color: var(--text); background: transparent; }
+
+.am {
+  /* fixed, and on <body>: see openAccountMenu. Inside the rail it was clipped
+     by that element's overflow:auto and never appeared. */
+  position: fixed;
+  inset-inline-start: var(--am-x, 76px);
+  bottom: var(--am-y, 10px);
+  z-index: 60;
+  width: 272px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .65);
+  animation: am-in .16s var(--e-out, cubic-bezier(.16, 1, .3, 1)) both;
+}
+@keyframes am-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.am-who { display: flex; align-items: center; gap: 10px; padding: 10px 10px 12px; min-width: 0; }
+.am-who b { display: block; font-size: 14px; }
+.am-sec { display: flex; flex-direction: column; gap: 1px; padding: 4px 0; }
+.am-head { margin: 4px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em;
+           text-transform: uppercase; color: var(--muted); }
+:root[lang="ar"] .am-head { text-transform: none; letter-spacing: 0; }
+.am-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+
+.am-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 10px; border: 0; border-radius: 9px; background: transparent;
+  color: var(--text); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
+}
+.am-item:hover, .am-item:focus-visible { background: var(--fill-2); outline: none; }
+.am-item:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.am-item svg.lucide { width: 17px; height: 17px; flex: none; color: var(--muted); }
+.am-tick { width: 17px; display: inline-flex; flex: none; }
+.am-tick svg.lucide { color: var(--accent); }
+
+/* Sign out is the one destructive thing in here, and it reads as one. */
+.am-danger { color: var(--danger, #ff9d94); }
+.am-danger svg.lucide { color: currentColor; }
+.am-danger:hover { background: color-mix(in srgb, var(--danger, #ff9d94) 14%, transparent); }
+
+.am-seg { display: flex; gap: 2px; margin: 2px 6px 4px; padding: 3px;
+          border-radius: 10px; background: var(--fill-2); }
+.am-seg-btn { flex: 1; padding: 6px 4px; border: 0; border-radius: 7px; cursor: pointer;
+              background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; }
+.am-seg-btn.on { background: var(--surface); color: var(--text); }
+.am-seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* On a phone the rail is a bottom bar, so the menu is a sheet above it —
+   full width, large targets, and a scrim so the page behind is clearly not
+   the thing being operated. */
+@media (max-width: 760px) {
+  .am {
+    position: fixed;
+    inset-inline: 8px;
+    bottom: calc(100% + 0px);
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 70vh;
+    overflow-y: auto;
+    border-radius: 18px;
+    animation: am-sheet .2s var(--e-out, cubic-bezier(.16, 1, .3, 1)) both;
+  }
+  @keyframes am-sheet { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  .am-item { padding: 13px 12px; font-size: 15px; }
+  .am-seg-btn { padding: 10px 4px; font-size: 14px; }
+}
+html.am-on::after {
+  content: ''; position: fixed; inset: 0; z-index: 50;
+  background: rgba(0, 0, 0, .34); animation: am-scrim .16s linear both;
+}
+@keyframes am-scrim { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 761px) { html.am-on::after { background: transparent; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .am, html.am-on::after { animation: none !important; }
+}
+
+/* ---- a production row is a link, not a <tr> that listens for clicks -------
+   It was a <tr data-href> with a JS click handler: unreachable by Tab, no
+   middle-click, no open-in-new-tab, and announced to a screen reader as a
+   table row rather than as somewhere you can go. The title is a real anchor
+   now, stretched over the row by ::after, which gives all of that back for
+   free. Anything genuinely interactive inside the row sits above it. */
+.prow { position: relative; }
+.prow:hover { background: var(--fill-2); }
+.prow__link { color: inherit; text-decoration: none; }
+.prow__link::after { content: ''; position: absolute; inset: 0; }
+.prow__link:focus-visible { outline: none; }
+.prow:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Buttons and menus in the row have to beat the stretched link. */
+.prow button, .prow a:not(.prow__link), .prow [role="button"] { position: relative; z-index: 1; }
+
+/* ---------------------------------------------------------------------------
+   The Productions list.
+
+   A grid rather than a <table>, because the row has to become a card on a
+   phone and a table cannot. Everything is logical-property based so Arabic
+   mirrors without a second stylesheet.
+   --------------------------------------------------------------------------- */
+.pl__controls {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-block-end: 12px;
+}
+.pl__tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--fill-2); }
+.pl__tab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  color: var(--muted); font: inherit; font-size: 13px;
+}
+.pl__tab.on { background: var(--surface); color: var(--text); }
+.pl__tab .faint { font-variant-numeric: tabular-nums; }
+
+.pl__search { position: relative; display: flex; align-items: center; flex: 1; min-width: 190px; }
+.pl__search > svg.lucide { position: absolute; inset-inline-start: 10px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.pl__q { padding-inline-start: 32px; padding-inline-end: 30px; height: 34px; }
+.pl__x { position: absolute; inset-inline-end: 6px; border: 0; background: transparent; cursor: pointer; color: var(--muted); display: flex; }
+/* type="search" draws WebKit's own cancel button, and this field already draws
+   .pl__x — so the field showed TWO × controls side by side, one of them
+   unlabelled. Suppressed here and not globally: the marketplace's search inputs
+   are type="search" with NO clear button of their own, so the native widget is
+   the only way to clear those and must stay. */
+.pl__q::-webkit-search-cancel-button, .pl__q::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.pl__hit { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 2px; }
+
+.pl__sort { position: relative; }
+.pl__sort > summary { list-style: none; cursor: pointer; }
+.pl__sort > summary::-webkit-details-marker { display: none; }
+.pl__sortmenu {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 20;
+  min-width: 190px; padding: 4px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 40px -16px rgba(0,0,0,.6);
+}
+.pl__sortitem {
+  display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-align: start; cursor: pointer;
+}
+.pl__sortitem:hover { background: var(--fill-2); }
+.pl__sortitem.on { color: var(--accent); }
+.pl__chips { display: flex; gap: 6px; flex-wrap: wrap; flex-basis: 100%; }
+
+/* The row. Five columns on a desktop; a card on a phone. */
+.pl__row {
+  display: grid;
+  /* Six columns, the last one for the ⋯. Without a track of its own the button
+     wrapped onto a second grid row and doubled the height of every row in the
+     list — a five-column template silently became five columns and a tail. */
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) auto minmax(0, 0.9fr) minmax(0, 0.9fr) 30px;
+  align-items: center; gap: 12px;
+  padding: 12px 14px; border-block-end: 1px solid var(--line);
+}
+.pl__row:last-child { border-block-end: 0; }
+.pl__who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pl__names { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pl__title { font-weight: 600; }
+.pl__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl__stage { display: flex; flex-direction: column; gap: 5px; align-items: start; }
+
+/* Seven segments: the stage, read without reading. */
+.pl__bar { display: flex; gap: 2px; }
+.pl__bar i { width: 11px; height: 3px; border-radius: 2px; background: var(--fill-2); }
+.pl__bar i.on { background: var(--accent); }
+
+.pl__date { display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+.pl__date.is-soon > span:last-child { color: var(--warn, #f0b25e); }
+.pl__date.is-late > span:last-child,
+.pl__date.is-now  > span:last-child { color: var(--danger, #ff9d94); font-weight: 600; }
+
+@media (max-width: 760px) {
+  /* Rows become cards: five columns cannot survive 390px, and a sideways
+     scroll hides the two columns that say whether anything is wrong. */
+  .pl__row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 14px;
+    /* The card stacks, so the ⋯ cannot keep a column — it would get a
+       full-width row of its own under the dates. Pinned to the corner, where
+       a card's menu belongs anyway. */
+    position: relative;
+  }
+  .pl__row .pl__more { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; }
+  .pl__stage { flex-direction: row; align-items: center; gap: 8px; }
+  .pl__next { width: 100%; }
+  .pl__next .btn { width: 100%; justify-content: center; }
+  .pl__date { flex-direction: row; gap: 6px; align-items: baseline; }
+  .pl__controls { gap: 8px; }
+  .pl__sort { display: none; }        /* list only on a phone */
+  .pl__chips { flex-wrap: nowrap; overflow-x: auto; padding-block-end: 2px; }
+}
+
+/* ---------------------------------------------------------------- pop menu
+   The generic menu MPH.menu draws. Fixed, because it is a child of <body> and
+   positioned against the viewport — see the note on MPH.menu for why it cannot
+   live inside the thing that opened it. */
+.pop { position: fixed; z-index: 70; min-inline-size: 208px; max-inline-size: 280px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 18px 44px rgba(0,0,0,.38); padding: 6px; }
+.pop-sec { display: flex; flex-direction: column; }
+.pop-head { margin: 6px 8px 2px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pop-sep { height: 1px; background: var(--line); margin: 6px 4px; }
+.pop-item { display: flex; align-items: center; gap: 9px; inline-size: 100%; padding: 8px 9px;
+  background: transparent; border: 0; border-radius: 8px; color: inherit; text-align: start;
+  font: inherit; cursor: pointer; }
+.pop-item:hover, .pop-item:focus-visible { background: var(--fill-2); outline: none; }
+.pop-item .lucide { inline-size: 16px; block-size: 16px; flex: 0 0 auto; color: var(--muted); }
+.pop-item span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-tick { inline-size: 16px; block-size: 16px; flex: 0 0 auto; display: flex; }
+.pop-item.am-danger, .pop-item[data-act="archive"] { color: var(--danger); }
+.pop-item[data-act="archive"] .lucide { color: currentColor; }
+
+/* the ⋯ on a row or a card */
+.pl__more { display: flex; align-items: center; justify-content: center; inline-size: 30px; block-size: 30px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; }
+.pl__row:hover .pl__more, .pb__card:hover .pl__more, .tl__row:hover .pl__more,
+.pl__more:focus-visible, .pl__more[aria-expanded="true"] { opacity: 1; }
+/* A control that only appears on hover is unreachable by touch. `hover: none`
+   covers a phone but not a narrow window on a machine with a mouse, and the
+   card layout below is exactly where a hover affordance stops being findable —
+   so the width decides it, and the hover query stays for a wide touchscreen. */
+@media (hover: none) { .pl__more { opacity: 1; } }
+@media (max-width: 760px) { .pl__more { opacity: 1; } }
+.pl__more:hover { background: var(--fill-2); color: var(--ink); }
+
+/* toast with an Undo */
+.toast.has-act { gap: 10px; }
+.toast-act { margin-inline-start: 4px; border: 1px solid var(--line); background: transparent;
+  color: inherit; font: inherit; font-weight: 600; padding: 3px 10px; border-radius: 999px; cursor: pointer; }
+.toast-act:hover { background: var(--fill-2); }
+
+/* ---------------------------------------------------------------- view switch */
+.pl__views { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
+.pl__view { display: flex; align-items: center; justify-content: center; inline-size: 30px; block-size: 28px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.pl__view:hover { color: var(--ink); background: var(--fill-2); }
+.pl__view.on { background: var(--accent-soft); color: var(--accent, var(--ink)); }
+
+/* ---------------------------------------------------------------- board
+   Columns scroll sideways inside their own container; the page body never
+   scrolls horizontally. */
+.pb { display: flex; gap: 12px; overflow-x: auto; padding-block-end: 6px; align-items: flex-start; }
+.pb__col { flex: 0 0 272px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+.pb__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 8px; }
+.pb__n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pb__cards { display: flex; flex-direction: column; gap: 8px; }
+.pb__card { position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: 11px; padding: 10px; }
+.pb__top { display: flex; align-items: flex-start; gap: 6px; }
+.pb__title { font-weight: 600; line-height: 1.3; min-inline-size: 0; flex: 1 1 auto; }
+.pb__next { margin-block-start: 8px; inline-size: 100%; justify-content: center; }
+.pb__when { margin-block-start: 7px; }
+.pb__when.is-late { color: var(--danger); }
+.pb__when.is-soon { color: var(--warn, #f0b25e); }
+.pb__when.is-now { color: var(--accent); font-weight: 600; }
+
+/* ---------------------------------------------------------------- timeline */
+.tl { padding: 14px 16px 16px; }
+.tl__chart { position: relative; }
+.tl__axis { position: relative; block-size: 18px; margin-inline-start: 190px; border-block-end: 1px solid var(--line); }
+.tl__tick { position: absolute; top: 0; font-size: 11px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+[dir="rtl"] .tl__tick { transform: translateX(50%); }
+.tl__now { position: absolute; top: 18px; bottom: 0; inline-size: 0; border-inline-start: 1px dashed var(--accent);
+  margin-inline-start: 190px; pointer-events: none; z-index: 1; }
+.tl__now span { position: absolute; top: -17px; transform: translateX(-50%); font-size: 10px; letter-spacing: .03em;
+  text-transform: uppercase; color: var(--accent); background: var(--surface); padding: 0 4px; white-space: nowrap; }
+[dir="rtl"] .tl__now span { transform: translateX(50%); }
+.tl__row { display: grid; grid-template-columns: 190px 1fr 30px; align-items: center; gap: 8px;
+  padding-block: 7px; border-block-end: 1px solid var(--line); position: relative; }
+.tl__row:last-child { border-block-end: 0; }
+.tl__name { font-weight: 600; font-size: 13px; }
+.tl__track { position: relative; block-size: 22px; }
+/* A shoot is usually one to three days, and the span a timeline covers is
+   usually months — so a bar drawn strictly to scale is about eight pixels and
+   reads as a dot rather than a duration. The floor deliberately over-draws the
+   shortest shoots: slightly wrong and legible beats exact and invisible. The
+   radius is small for the same reason — at this size a pill is a circle. */
+.tl__bar { position: absolute; top: 5px; block-size: 12px; border-radius: 3px;
+  background: var(--accent-soft); border: 1px solid var(--accent); min-inline-size: 16px; }
+.tl__bar.is-now { background: var(--accent); }
+.tl__del { position: absolute; top: 4px; inline-size: 14px; block-size: 14px; margin-inline-start: -7px;
+  border-radius: 3px; transform: rotate(45deg); background: var(--surface); border: 2px solid var(--muted); }
+.tl__del.is-late { border-color: var(--danger); background: var(--danger); }
+.tl__rest { margin-block-start: 14px; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+.tl__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 7px; }
+
+/* Under 760px the timeline's fixed name column leaves nothing for the chart,
+   and a board's columns stop being columns. Both fall back to the list, which
+   is already the phone-shaped view. */
+@media (max-width: 760px) {
+  .tl__axis, .tl__now { margin-inline-start: 0; }
+  /* The name and the ⋯ share the first line, the track gets the second. Left
+     to flow, the track claimed both columns of row two and pushed the ⋯ down
+     to a row of its own, so every production cost three lines and a stray
+     button sat under its chart. */
+  .tl__row { grid-template-columns: minmax(0, 1fr) 30px; row-gap: 2px; }
+  .tl__row .tl__name  { grid-area: 1 / 1; }
+  .tl__row .pl__more  { grid-area: 1 / 2; }
+  .tl__row .tl__track { grid-area: 2 / 1 / 3 / -1; }
+  .pb__col { flex-basis: 84vw; }
+}
+
+/* ---- Home: triage, pipeline rail, owned next step -------------------------
+   Home answers "what do I do next, and is it mine to do?". The four chips are
+   the production cards grouped by who owns their next step; the rail is how
+   far each has come; the step itself is styled by its owner so that work,
+   waiting, and a failure never look alike. See docs/js/views/home.js. */
+.hm-triage { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 14px; }
+.hm-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: var(--radius-pill);
+           border: 1px solid var(--line); background: var(--surface); color: var(--text-2);
+           font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s; }
+.hm-chip:hover { border-color: var(--line-2); }
+/* --ink is the fixed brand ink and does not flip with the theme; --text does.
+   Using --ink here printed the counts dark-on-dark in dark mode. */
+.hm-chip b { font-size: 14px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.hm-chip svg.lucide { inline-size: 15px; block-size: 15px; }
+.hm-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); }
+.hm-chip[data-kind="problem"] svg.lucide { color: var(--danger); }
+.hm-chip[data-kind="agent"] svg.lucide { color: var(--accent); }
+.hm-chip[data-kind="client"] svg.lucide { color: var(--muted); }
+.hm-chip[data-kind="problem"][aria-pressed="true"] { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
+
+/* Filtering hides rather than re-renders, so the cards keep their place when
+   the filter comes off again. */
+.cards[data-filter="you"] .hm-card:not([data-owner="you"]),
+.cards[data-filter="client"] .hm-card:not([data-owner="client"]),
+.cards[data-filter="agent"] .hm-card:not([data-owner="agent"]),
+.cards[data-filter="problem"] .hm-card:not([data-owner="problem"]) { display: none; }
+
+/* Eight dots, one per gate. Deliberately unlabelled: it is a glance, and the
+   step underneath already says the words. */
+.hm-rail { display: flex; gap: 4px; align-items: center; }
+.hm-dot { inline-size: 100%; block-size: 4px; border-radius: 2px; background: var(--line); flex: 1 1 0; }
+.hm-dot[data-state="done"] { background: var(--ok); }
+.hm-dot[data-state="now"] { background: var(--accent); }
+
+/* The step when it is NOT yours to do. A button would be a lie — there is
+   nothing to press — so these read as a line of status that happens to be a
+   link to the screen it is about. */
+.hm-step { display: flex; align-items: center; gap: 8px; min-inline-size: 0; padding: 7px 10px;
+           border-radius: var(--radius); border: 1px dashed var(--line); color: var(--text-2); text-decoration: none; }
+.hm-step:hover { border-color: var(--line-2); }
+.hm-step svg.lucide { inline-size: 15px; block-size: 15px; flex: none; }
+/* Danger text on the plain surface, not on a danger tint: the dark theme's
+   --danger is a bright coral and sitting it on a tinted ground dropped it to
+   4.1:1. On the surface it reads at the same contrast as .hm-late, which is
+   the pairing the rest of the app already uses for an overdue date. */
+.hm-step[data-owner="problem"] { border-style: solid; border-color: var(--danger-line); background: var(--surface); color: var(--danger); }
+.hm-step[data-owner="agent"] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+.hm-step[data-owner="agent"] svg.lucide { animation: hm-spin 1.1s linear infinite; }
+@keyframes hm-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hm-step[data-owner="agent"] svg.lucide { animation: none; } }
+
+.hm-late { color: var(--danger); font-weight: 600; }
+.hm-soon { color: var(--warn); font-weight: 600; }
+/* Not a filled pill: --accent-ink is cream, which fails on the light teal the
+   dark theme uses for --accent, and --accent-soft is an 8% tint that fails
+   the other way. Outlined, the accent is the text and the card is the ground,
+   which holds in both themes. */
+.hm-unread { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: var(--radius-pill);
+             background: transparent; border: 1px solid var(--accent-line); color: var(--accent);
+             font-size: 11px; font-weight: 700; }
+.list-row.hm-new { box-shadow: inset 3px 0 0 var(--accent); }
+.hm-chip[data-kind="done"] svg.lucide { color: var(--ok); }
+.cards[data-filter="done"] .hm-card:not([data-owner="done"]) { display: none; }
+/* Wrapped work stays reachable but stops competing with live productions. */
+.hm-card[data-owner="done"] { opacity: .72; }
+.hm-card[data-owner="done"]:hover, .hm-card[data-owner="done"]:focus-within { opacity: 1; }
+/* The reason a step failed is the useful half — "(401)" was being truncated
+   away, which left a red box that said something broke and not what. */
+.hm-why { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; opacity: .85; }
+.hm-step[data-owner="problem"] .small { white-space: normal; }

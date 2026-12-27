@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- This page carries the nav but none of the sections it names, so it says
+     where they actually live. Without it the nav re-aims them at site/, which
+     is the internal gallery and never ships. -->
+<!-- The audience and the page the nav goes back to are both set by the inline
+     script below, from the ?as= the door carried. These attributes are the
+     no-script answer and the default: most of the traffic here is a freelancer
+     following "Create your profile" off the crew page. -->
+<html lang="en" dir="ltr" data-tone="identity" data-audience="crew" data-sections-home="../for-crew/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Join Klaket</title>
+<meta name="description" content="Tell Klaket what you do, what you charge and the days you are not free. It takes about two minutes, and your account is made at the end.">
+<link rel="canonical" href="https://klaket.ai/signup/">
+<!-- A form, not a page anyone should find in a search. The crew page is what
+     ranks; this is the door it opens. -->
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#121212">
+<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../brand/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" sizes="180x180" href="../../brand/apple-touch-icon.png">
+<script>try{var s=new URLSearchParams(location.search),e=document.documentElement;if(s.get('brand')==='mono')e.setAttribute('data-brand','mono');var l=s.get('lang')||localStorage.getItem('klaket.lang');if(l==='ar'){e.lang='ar';e.dir='rtl'}
+/* Which side of the fork sent them here, decided before audience.js merges and
+   before nav.js reads it.
+   - data-sections-home is where "Why Klaket" and the rest of the menu go back
+     to: this page carries the nav but none of the sections it names, and they
+     live on a different page for each audience.
+   - dropping data-audience leaves the production tree, which is the top level.
+     With "crew" still on it a production house got a menu, a footer and a
+     button written for freelancers — "Create your profile", on the page where
+     they had just chosen Production house. */
+if(s.get('as')==='production'){e.removeAttribute('data-audience');e.setAttribute('data-sections-home','../')}}catch(e){}</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap">
+
+<link rel="stylesheet" href="../../site/core/tokens.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/base.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/nav.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/fields.css?v=20261206f">
+<link rel="stylesheet" href="../../site/sections/join-pass.css?v=20261206f">
+<link rel="stylesheet" href="../../site/core/footer.css?v=20261206f">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="island" data-dock="top" aria-label="Main"></nav>
+
+<main id="main">
+  <!-- One screen, four cards, and the pass beside them. join-pass.js owns
+       everything inside it. The stepped flow it replaced is still in
+       site/sections/join-flow.{js,css}; nothing loads it. -->
+  <section class="jp" id="join" data-section="join-pass"></section>
+</main>
+
+<footer class="foot" data-section="footer"></footer>
+
+<script src="../../site/vendor/gsap.min.js?v=20261206f"></script>
+<script src="../../site/vendor/ScrollTrigger.min.js?v=20261206f"></script>
+<script src="../../site/vendor/lenis.min.js?v=20261206f"></script>
+<script src="../../site/core/data.js?v=20261206f"></script>
+<script src="../../site/core/ar.js?v=20261206f"></script>
+<script src="../../site/core/lang.js?v=20261206f"></script>
+<script src="../../site/core/audience.js?v=20261206f"></script>
+<script src="../../js/config.js?v=20261206f"></script>
+<!-- The auth client, the same build the demo form uses. Vendored, never from
+     a CDN at runtime, per the site's own rule. -->
+<script src="../../site/vendor/supabase.js?v=20261206f"></script>
+<script src="../../site/core/boot.js?v=20261206f"></script>
+<script src="../../site/core/nav.js?v=20261206f"></script>
+<script src="../../site/core/fields.js?v=20261206f"></script>
+<script src="../../site/sections/join-pass.js?v=20261206f"></script>
+<script src="../../site/core/footer.js?v=20261206f"></script>
+</body>
+</html>

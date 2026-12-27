@@ -38,8 +38,13 @@
               box-shadow var(--d-fast) var(--e-out), opacity var(--d-fast) var(--e-out);
 }
 .fcar__arrow svg { width: 1.0625rem; height: 1.0625rem; }
-.fcar__arrow:hover:not([disabled]) { background: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); color: var(--paper); }
+@media (hover: hover) { .fcar__arrow:hover:not([disabled]) { background: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); color: var(--paper); } }
 .fcar__arrow[disabled] { opacity: 0.3; cursor: default; }
+/* The chevrons are drawn pointing back and forward along the rail. The rail
+   runs the other way in Arabic, so they are flipped to keep pointing the way
+   the cards actually move. The buttons themselves need no reordering: the
+   flex row reverses with the document. */
+[dir='rtl'] .fcar__arrow svg { transform: scaleX(-1); }
 
 /* ---- the rail ---- */
 .fcar__rail {

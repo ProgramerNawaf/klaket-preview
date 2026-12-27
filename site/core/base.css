@@ -1,13 +1,20 @@
 /* Base: reset, type, layout primitives and the two buttons. Every variant loads this. */
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: auto; }
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: auto;
+  /* A tap on a phone paints a grey box over the thing tapped, which on a
+     dark ground reads as a glitch rather than as feedback. :active already
+     says what a tap did. */
+  -webkit-tap-highlight-color: transparent;
+}
 body, h1, h2, h3, h4, p, figure, blockquote, dl, dd, ul, ol { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 img, svg, video, canvas { display: block; max-width: 100%; }
 img, video { height: auto; }
 button, input, select, textarea { font: inherit; color: inherit; }
-button { background: none; border: 0; padding: 0; cursor: pointer; }
+button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
 a { color: inherit; text-decoration: none; }
 
 body {
@@ -26,6 +33,14 @@ body {
 /* Lenis drives the scroll; it needs the page to stop doing it natively. */
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
+
+/* A phone has no Lenis now, so an in-page link would jump rather than travel.
+   The browser's own smooth scroll does that, and does it off the main thread,
+   which is the whole reason Lenis went. Reduced motion still overrides this
+   further down. */
+@media (max-width: 860px) {
+  html { scroll-behavior: smooth; }
+}
 .lenis.lenis-stopped { overflow: hidden; }
 
 /* ---- type ---- */
@@ -58,6 +73,33 @@ p { text-wrap: pretty; }
 
 [lang='ar'], .ar { font-family: var(--display); direction: rtl; }
 
+/* Every hero sets its slogan above a second line carrying the other language,
+   and that line is marked up as the Arabic one because English is the page's
+   default. On the Arabic page the pair has changed places, so the same element
+   now holds the English and has to be set and read the other way round. The
+   markup cannot know which language it ended up with; the document can. */
+[dir='rtl'] :is(.hm__ar, .hero-clap__ar, .hero-crane__ar, .hc__ar, .hd__ar,
+                .hslate__ar, .hproj__ar, .hrun__ar, .fmarq__ar, .fend__ar,
+                .foot__legal .ar) {
+  direction: ltr;
+  font-family: var(--body);
+}
+
+/* Cairo's Arabic carries ascenders and descenders where this Latin display
+   face has almost none, so the 0.96 above — which is what the English wants —
+   sets one Arabic line into the top of the next. On a phone the hero slogan
+   was two lines printed over each other. Arabic gets the room it needs, in
+   the live plate and on the printed tile faces alike, and the English page is
+   not touched. */
+[dir='rtl'] :is(h1, h2, h3, .display, .hm__title) { line-height: 1.3; }
+
+/* A run of Latin inside an Arabic line is reordered around its own neutral
+   characters: "© 2026 Klaket" comes out "Klaket 2026 ©", and a sentence in
+   English loses its full stop to the far end. Isolating each run settles it
+   within itself and leaves the line where it is. */
+[dir='rtl'] .foot__legal > span { unicode-bidi: isolate; }
+[dir='rtl'] .foot__legal > span:not(.ar) { direction: ltr; }
+
 /* ---- layout ---- */
 .wrap { width: min(100% - var(--gut) * 2, var(--page)); margin-inline: auto; }
 .wrap-narrow { width: min(100% - var(--gut) * 2, var(--narrow)); margin-inline: auto; }
@@ -85,18 +127,30 @@ p { text-wrap: pretty; }
   isolation: isolate;
   transition: transform var(--d-fast) var(--e-out), background-color var(--d-fast) var(--e-out);
 }
-.btn:hover { transform: translateY(-1px); }
 .btn:active { transform: translateY(0) scale(0.985); }
+
+/* The one thing the page is asking for should be the easiest thing to hit.
+   44px is Apple's minimum for a touch target and these were 35 to 40. */
+@media (max-width: 760px) {
+  .btn { min-height: 44px; }
+}
 .btn--ghost {
   --btn-bg: transparent;
   --btn-fg: var(--text);
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
-.btn--ghost:hover { --btn-bg: color-mix(in srgb, var(--text) 7%, transparent); }
 
 /* The arrow leans forward on hover, the way a film leader counts down. */
 .btn svg { width: 1em; height: 1em; transition: transform var(--d) var(--e-out); }
-.btn:hover svg { transform: translateX(3px); }
+
+/* A finger has no hover. Left unasked, a tap leaves the lifted, lit state
+   stuck on the button until something else is touched, which reads as a
+   button that never finished being pressed. */
+@media (hover: hover) {
+  .btn:hover { transform: translateY(-1px); }
+  .btn--ghost:hover { --btn-bg: color-mix(in srgb, var(--text) 7%, transparent); }
+  .btn:hover svg { transform: translateX(3px); }
+}
 
 /* ---- focus: visible on ink and on paper, never only colour ---- */
 :focus-visible {
@@ -152,8 +206,9 @@ p { text-wrap: pretty; }
   white-space: nowrap;
 }
 
-/* The one colour mark, painted with the text colour it sits in. */
-.kl-mark {
+/* The one colour mark and the one colour lettering, both painted with the
+   text colour they sit in. */
+.kl-mark, .kl-word {
   display: inline-block;
   flex: none;
   background: currentColor;

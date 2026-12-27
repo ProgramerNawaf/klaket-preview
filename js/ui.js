@@ -6,8 +6,30 @@
   /* Lucide icon placeholder; the app calls lucide.createIcons() after each render (or call MPH.icons()) */
   UI.icon = (name, cls = '') => `<i data-lucide="${name}"${cls ? ` class="${cls}"` : ''}></i>`;
 
-  UI.initials = (name) => String(name || '?').split(/\s+/).filter((w) => !/^(al|el|bin|abu|umm)[-]?$/i.test(w))
-    .map((w) => w.replace(/^Al-/i, '')[0] || '').slice(0, 2).join('').toUpperCase() || '?';
+  /* Initials for an avatar, in either script.
+   *
+   * Arabic needs two things Latin does not. The definite article ال is part of almost every Saudi family
+   * name, so taking the first character of "الزهراني" gives ا for everyone and the initials stop telling
+   * people apart. And Arabic letters JOIN: ل followed by ا renders as the ligature لا, which is a word
+   * meaning "no" — so "لينا الزهراني" came out as a monogram reading "no". A zero-width non-joiner between
+   * the two letters keeps them as the two separate glyphs they are meant to be. */
+  const AR_PARTICLE = /^(ال|أبو|ابو|أم|ام|بن|ابن|عبد)$/;
+  const LA_PARTICLE = /^(al|el|bin|ibn|abu|umm|abd)[-']?$/i;
+  UI.initials = (name) => {
+    const words = String(name || '?').trim().split(/[\s]+/).filter(Boolean);
+    const letters = [];
+    for (const raw of words) {
+      // strip a leading particle, whether it is its own word or glued to the name
+      const w = raw.replace(/^(al|el)[-']/i, '').replace(/^ال(?=.)/, '');
+      if (!w || AR_PARTICLE.test(raw) || LA_PARTICLE.test(raw)) continue;
+      letters.push([...w][0]);
+      if (letters.length === 2) break;
+    }
+    if (!letters.length) return '?';
+    const arabic = /[\u0600-\u06FF]/.test(letters[0]);
+    // \u200C is the zero-width non-joiner: it stops ل+ا becoming لا
+    return arabic ? letters.join('\u200C') : letters.join('').toUpperCase();
+  };
 
   /* avatar from a person-like object ({name|full_name|email}) or a name string. size: '', 'sm', 'lg', 'xl' */
   UI.av = (p, size = '') => {
@@ -27,7 +49,7 @@
     message: ['رسالة جديدة', 'New message'], approved: ['تم الاعتماد', 'Approved'], waiting: ['بانتظارك', 'Waiting on you'],
     scene: ['مشهد جاهز', 'Scene ready'], files: ['وصلت الملفات', 'Files are in'], shoot: ['يوم التصوير', 'Shoot day'],
     callsheet: ['كول شيت', 'Call sheet'], schedule: ['الجدول تمام', 'Schedule’s set'], script: ['السكربت جاهز', 'Script’s ready'],
-    wrap: ['خلصنا', 'That’s a wrap'], action: ['أكشن', 'Action'],
+    wrap: ['خلصنا', 'That’s a wrap'],
   };
   UI.bubble = (key, tone = 'ink') => {
     const w = UI.WORDS[key]; if (!w) return '';
@@ -39,7 +61,9 @@
     if (status === 'Shooting') return UI.bubble('shoot', 'teal');
     if (status === 'Delivered') return UI.bubble('wrap', 'teal');
     const kind = { 'Briefing': 'accent', 'Development': '', 'Bidding': 'warn', 'Pre-production': 'info', 'Post-production': 'market' }[status] ?? '';
-    return UI.pill(status, kind);
+    /* productions.status is stored in English and shown on five screens; MPH.statusLabel (views/productions.js)
+       is the one place that names a stage, so the pill and the stage filter can never disagree. */
+    return UI.pill(MPH.statusLabel ? MPH.statusLabel(status) : status, kind);
   };
 
   /* breakdown categories (ids match the database check constraint) */
@@ -82,7 +106,7 @@
     </section>`;
 
   UI.empty = (icon, title, text = '', action = '') => `
-    <div class="empty">${UI.icon(icon)}${action ? UI.bubble('action', 'ink') : ''}<div class="h3" style="color:var(--text)">${esc(title)}</div>${text ? `<p class="small" style="max-width:52ch">${esc(text)}</p>` : ''}${action}</div>`;
+    <div class="empty">${UI.icon(icon)}<div class="h3" style="color:var(--text)">${esc(title)}</div>${text ? `<p class="small" style="max-width:52ch">${esc(text)}</p>` : ''}${action}</div>`;
 
   UI.bar = (ratio, cls = '') => `<div class="bar ${cls}"><span style="width:${Math.max(0, Math.min(1, ratio || 0)) * 100}%"></span></div>`;
   UI.aiBadge = (text = 'AI') => `<span class="ai-badge">${UI.icon('sparkles')}${esc(text)}</span>`;
@@ -117,4 +141,24 @@
     return d;
   };
   UI.waLink = (phone, text) => `https://wa.me/${UI.waNumber(phone)}?text=${encodeURIComponent(text)}`;
+
+  /* ---------- the language switch ----------
+     One control, one placement rule, every shell. It used to be a single ghost button in the signed-in topbar
+     that said "عربي" while the app was in English, which is the oldest ambiguity in bilingual chrome: the
+     reader cannot tell whether a lone word names the language they are in or the one they would get. So it is
+     a pair with the current one marked, exactly as the marketing site's island nav does it
+     (site/core/nav.js), and each name is written in its own script, because somebody who cannot read the page
+     must still be able to find their way out of it.
+
+     Placement, everywhere: the end of the top bar, before the primary action. There was no switch at all on
+     the public marketplace, a talent's public profile, sign-in, sign-up or onboarding, which are precisely
+     the screens a visitor meets first and the ones where they have no account to carry a preference in. */
+  UI.langToggle = (cls = '') => {
+    const cur = MPH.state.lang === 'ar' ? 'ar' : 'en';
+    const btn = (v, label, script) => `<button type="button" class="lang-seg-btn${v === cur ? ' on' : ''}" data-act="set-lang" data-lang="${v}" lang="${script}"${v === cur ? ' aria-current="true"' : ''}>${label}</button>`;
+    /* English first in both directions. The pair is a control, not a sentence: flipping its order with the
+       page makes the same two buttons swap places the moment you use them, and the one you just pressed is
+       no longer where your eye left it. */
+    return `<div class="lang-seg ${cls}" role="group" aria-label="${esc(MPH.T('Language', 'اللغة'))}" dir="ltr">${btn('en', 'EN', 'en')}${btn('ar', 'عربي', 'ar')}</div>`;
+  };
 })();
